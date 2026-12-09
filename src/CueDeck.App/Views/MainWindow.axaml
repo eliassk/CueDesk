@@ -1,0 +1,512 @@
+<Window xmlns="https://github.com/avaloniaui"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:vm="using:CueDeck.App.ViewModels"
+        xmlns:m="using:CueDeck.Core.Model"
+        xmlns:c="using:CueDeck.App.Converters"
+        x:Class="CueDeck.App.Views.MainWindow"
+        x:DataType="vm:MainViewModel"
+        x:CompileBindings="False"
+        Title="{Binding Title}"
+        Width="1440" Height="900" MinWidth="1100" MinHeight="640"
+        Background="{StaticResource DeckBackground}"
+        Foreground="{StaticResource DeckText}"
+        WindowStartupLocation="CenterScreen">
+
+  <Window.Resources>
+    <!-- Type badge: tinted pill with glyph. -->
+    <DataTemplate x:Key="KindBadge" DataType="m:Cue">
+      <Border Classes="badge" Background="{Binding Kind, Converter={x:Static c:KindTintConverter.Instance}}">
+        <StackPanel Orientation="Horizontal" Spacing="5">
+          <Ellipse Width="6" Height="6" VerticalAlignment="Center" Fill="{Binding Kind, Converter={x:Static c:KindBrushConverter.Instance}}" />
+          <TextBlock FontSize="11.5" FontWeight="SemiBold" Text="{Binding Kind}"
+                     Foreground="{Binding Kind, Converter={x:Static c:KindBrushConverter.Instance}}" VerticalAlignment="Center" />
+        </StackPanel>
+      </Border>
+    </DataTemplate>
+  </Window.Resources>
+
+  <Grid RowDefinitions="Auto,Auto,*,Auto">
+
+    <!-- ===== Top bar ===== -->
+    <Border Grid.Row="0" Background="{StaticResource DeckPanel}" BorderBrush="{StaticResource DeckLine}" BorderThickness="0,0,0,1">
+      <DockPanel Margin="14,6" LastChildFill="True">
+        <StackPanel DockPanel.Dock="Left" Orientation="Horizontal" VerticalAlignment="Center" Spacing="10" Margin="0,0,10,0">
+          <Border Width="26" Height="26" CornerRadius="7" Background="{StaticResource DeckGoGradient}">
+            <TextBlock Text="▶" FontSize="11" Foreground="White" HorizontalAlignment="Center" VerticalAlignment="Center" Margin="2,0,0,0" />
+          </Border>
+          <TextBlock Text="CueDeck" FontWeight="Bold" FontSize="15" VerticalAlignment="Center" />
+          <TextBlock Classes="muted" Text="{Binding Show.Name}" FontSize="13" VerticalAlignment="Center" />
+        </StackPanel>
+
+        <Menu DockPanel.Dock="Left" VerticalAlignment="Center" Margin="8,0">
+          <MenuItem Header="_File">
+            <MenuItem Header="_New show" Command="{Binding NewShowCommand}" InputGesture="Ctrl+N" />
+            <MenuItem Header="_Open…" Command="{Binding OpenShowCommand}" InputGesture="Ctrl+O" />
+            <MenuItem Header="_Save" Command="{Binding SaveShowCommand}" InputGesture="Ctrl+S" />
+            <MenuItem Header="Save _as…" Command="{Binding SaveShowAsCommand}" />
+            <Separator />
+            <MenuItem Header="Create sample show…" Command="{Binding CreateSampleShowCommand}" />
+          </MenuItem>
+          <MenuItem Header="_Cue">
+            <MenuItem Header="Audio" Command="{Binding AddCueCommand}" CommandParameter="Audio" />
+            <MenuItem Header="Fade" Command="{Binding AddCueCommand}" CommandParameter="Fade" />
+            <MenuItem Header="Stop" Command="{Binding AddCueCommand}" CommandParameter="Stop" />
+            <MenuItem Header="Wait" Command="{Binding AddCueCommand}" CommandParameter="Wait" />
+            <MenuItem Header="Group" Command="{Binding AddCueCommand}" CommandParameter="Group" />
+            <MenuItem Header="Memo" Command="{Binding AddCueCommand}" CommandParameter="Memo" />
+            <Separator />
+            <MenuItem Header="OBS" Command="{Binding AddCueCommand}" CommandParameter="OBS" />
+            <MenuItem Header="ATEM switcher" Command="{Binding AddCueCommand}" CommandParameter="ATEM" />
+            <Separator />
+            <MenuItem Header="Renumber all" Command="{Binding RenumberCommand}" />
+          </MenuItem>
+        </Menu>
+
+        <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
+          <ItemsControl ItemsSource="{Binding Connections.Obs}">
+            <ItemsControl.ItemsPanel>
+              <ItemsPanelTemplate><StackPanel Orientation="Horizontal" Spacing="8" /></ItemsPanelTemplate>
+            </ItemsControl.ItemsPanel>
+            <ItemsControl.ItemTemplate>
+              <DataTemplate>
+                <Border Background="{StaticResource DeckRaised}" CornerRadius="12" Padding="10,4" ToolTip.Tip="{Binding LastError}">
+                  <StackPanel Orientation="Horizontal" Spacing="7">
+                    <Ellipse Width="7" Height="7" VerticalAlignment="Center" Fill="{Binding Status, Converter={x:Static c:LinkBrushConverter.Instance}}" />
+                    <TextBlock FontSize="12" Text="{Binding Name}" VerticalAlignment="Center" />
+                  </StackPanel>
+                </Border>
+              </DataTemplate>
+            </ItemsControl.ItemTemplate>
+          </ItemsControl>
+          <ItemsControl ItemsSource="{Binding Connections.Atem}">
+            <ItemsControl.ItemsPanel>
+              <ItemsPanelTemplate><StackPanel Orientation="Horizontal" Spacing="8" /></ItemsPanelTemplate>
+            </ItemsControl.ItemsPanel>
+            <ItemsControl.ItemTemplate>
+              <DataTemplate>
+                <Border Background="{StaticResource DeckRaised}" CornerRadius="12" Padding="10,4" ToolTip.Tip="{Binding LastError}">
+                  <StackPanel Orientation="Horizontal" Spacing="7">
+                    <Ellipse Width="7" Height="7" VerticalAlignment="Center" Fill="{Binding Status, Converter={x:Static c:LinkBrushConverter.Instance}}" />
+                    <TextBlock FontSize="12" Text="{Binding Name}" VerticalAlignment="Center" />
+                  </StackPanel>
+                </Border>
+              </DataTemplate>
+            </ItemsControl.ItemTemplate>
+          </ItemsControl>
+          <TextBlock Classes="mono" FontSize="17" FontWeight="SemiBold" Text="{Binding Clock}" VerticalAlignment="Center" Margin="10,0,4,0" />
+        </StackPanel>
+
+        <StackPanel Orientation="Horizontal" Spacing="2" VerticalAlignment="Center" HorizontalAlignment="Center">
+          <Button Classes="tool" Command="{Binding AddCueCommand}" CommandParameter="Audio" ToolTip.Tip="Add audio cue">
+            <StackPanel Orientation="Horizontal" Spacing="6"><Ellipse Width="7" Height="7" VerticalAlignment="Center" Fill="#4C9AFF" /><TextBlock Text="Audio" /></StackPanel>
+          </Button>
+          <Button Classes="tool" Command="{Binding AddCueCommand}" CommandParameter="Fade" ToolTip.Tip="Add fade cue">
+            <StackPanel Orientation="Horizontal" Spacing="6"><Ellipse Width="7" Height="7" VerticalAlignment="Center" Fill="#6BC5F2" /><TextBlock Text="Fade" /></StackPanel>
+          </Button>
+          <Button Classes="tool" Command="{Binding AddCueCommand}" CommandParameter="OBS" ToolTip.Tip="Add OBS cue">
+            <StackPanel Orientation="Horizontal" Spacing="6"><Ellipse Width="7" Height="7" VerticalAlignment="Center" Fill="#B4BCCC" /><TextBlock Text="OBS" /></StackPanel>
+          </Button>
+          <Button Classes="tool" Command="{Binding AddCueCommand}" CommandParameter="ATEM" ToolTip.Tip="Add ATEM cue">
+            <StackPanel Orientation="Horizontal" Spacing="6"><Ellipse Width="7" Height="7" VerticalAlignment="Center" Fill="#F27B3D" /><TextBlock Text="ATEM" /></StackPanel>
+          </Button>
+          <Button Classes="tool" Command="{Binding AddCueCommand}" CommandParameter="Group" ToolTip.Tip="Add group cue">
+            <StackPanel Orientation="Horizontal" Spacing="6"><Ellipse Width="7" Height="7" VerticalAlignment="Center" Fill="#F5B83D" /><TextBlock Text="Group" /></StackPanel>
+          </Button>
+          <Rectangle Width="1" Fill="{StaticResource DeckLine}" Margin="8,6" />
+          <Button Classes="tool" Content="↑" ToolTip.Tip="Move up" Command="{Binding MoveUpCommand}" />
+          <Button Classes="tool" Content="↓" ToolTip.Tip="Move down" Command="{Binding MoveDownCommand}" />
+          <Button Classes="tool" Content="Delete" ToolTip.Tip="Delete cue (Del)" Command="{Binding DeleteCueCommand}" />
+        </StackPanel>
+      </DockPanel>
+    </Border>
+
+    <!-- ===== Transport ===== -->
+    <Grid Grid.Row="1" ColumnDefinitions="240,*,150" Margin="18,16,18,14">
+      <Button Grid.Column="0" Classes="go" Height="128" HorizontalAlignment="Stretch"
+              Command="{Binding GoCommand}" Focusable="False">
+        <StackPanel HorizontalAlignment="Center" Spacing="2">
+          <TextBlock Text="GO" FontSize="46" FontWeight="Black" HorizontalAlignment="Center" LetterSpacing="2" />
+          <TextBlock Text="SPACE" FontSize="10.5" FontWeight="SemiBold" LetterSpacing="2" Opacity="0.75" HorizontalAlignment="Center" />
+        </StackPanel>
+      </Button>
+
+      <Border Grid.Column="1" Classes="card" Margin="16,0" Padding="22,16" BoxShadow="{StaticResource DeckCardShadow}">
+        <Grid ColumnDefinitions="Auto,*" RowDefinitions="Auto,Auto,Auto">
+          <StackPanel Grid.ColumnSpan="2" Orientation="Horizontal" Spacing="8">
+            <Ellipse Width="8" Height="8" Fill="{StaticResource DeckStandby}" VerticalAlignment="Center" />
+            <TextBlock Classes="header" Text="STANDBY" Foreground="{StaticResource DeckStandby}" VerticalAlignment="Center" />
+            <ContentControl Content="{Binding SelectedCue}" ContentTemplate="{StaticResource KindBadge}" Margin="6,0,0,0" IsVisible="{Binding HasSelection}" />
+            <TextBlock Classes="muted" FontSize="12" VerticalAlignment="Center" Margin="4,0,0,0"
+                       Text="{Binding SelectedCue.Continue, Converter={x:Static c:ContinueGlyphConverter.Instance}}" />
+          </StackPanel>
+          <Border Grid.Row="1" Grid.Column="0" Background="{StaticResource DeckRaised}" CornerRadius="8" Padding="12,2" Margin="0,8,14,0"
+                  VerticalAlignment="Center" IsVisible="{Binding HasSelection}">
+            <TextBlock Classes="mono" FontSize="26" FontWeight="Bold" Text="{Binding SelectedCue.Number}" />
+          </Border>
+          <TextBlock Grid.Row="1" Grid.Column="1" FontSize="30" FontWeight="SemiBold" Margin="0,8,0,0" VerticalAlignment="Center"
+                     Text="{Binding StandbyText}" TextTrimming="CharacterEllipsis" />
+          <TextBlock Grid.Row="2" Grid.ColumnSpan="2" Classes="muted" FontSize="13" Margin="0,6,0,0"
+                     Text="{Binding SelectedCue.Notes}" TextTrimming="CharacterEllipsis" />
+        </Grid>
+      </Border>
+
+      <StackPanel Grid.Column="2" Spacing="10" VerticalAlignment="Stretch">
+        <Button Classes="danger" Height="59" Padding="0" HorizontalAlignment="Stretch" Command="{Binding StopAllCommand}" Focusable="False" ToolTip.Tip="Stop everything now (Esc)">
+          <TextBlock Text="Stop all" FontSize="17" FontWeight="SemiBold" />
+        </Button>
+        <Button Classes="outlineDanger" Height="59" Padding="0" HorizontalAlignment="Stretch" Command="{Binding PanicCommand}" Focusable="False" ToolTip.Tip="Fade everything out, then stop">
+          <TextBlock Text="Panic" FontSize="17" FontWeight="SemiBold" />
+        </Button>
+      </StackPanel>
+    </Grid>
+
+    <!-- ===== Main area ===== -->
+    <Grid Grid.Row="2" ColumnDefinitions="*,16,420" Margin="18,0,18,14">
+
+      <!-- Cue list -->
+      <Border Grid.Column="0" Classes="card" ClipToBounds="True">
+        <Grid RowDefinitions="Auto,*">
+          <Border Grid.Row="0" BorderBrush="{StaticResource DeckLine}" BorderThickness="0,0,0,1" Padding="6,12,6,10">
+            <Grid ColumnDefinitions="4,70,*,96,76,110,76,104">
+              <TextBlock Grid.Column="1" Classes="header" Text="#" Margin="14,0" />
+              <TextBlock Grid.Column="2" Classes="header" Text="CUE" />
+              <TextBlock Grid.Column="3" Classes="header" Text="TYPE" />
+              <TextBlock Grid.Column="4" Classes="header" Text="PRE" HorizontalAlignment="Right" />
+              <TextBlock Grid.Column="5" Classes="header" Text="ACTION" HorizontalAlignment="Right" />
+              <TextBlock Grid.Column="6" Classes="header" Text="POST" HorizontalAlignment="Right" />
+              <TextBlock Grid.Column="7" Classes="header" Text="THEN" Margin="18,0,0,0" />
+            </Grid>
+          </Border>
+          <ListBox x:Name="CueList" Grid.Row="1" Classes="cues" Background="Transparent" Padding="0,6"
+                   ItemsSource="{Binding Rows}" SelectedItem="{Binding SelectedCue}">
+            <ListBox.ItemTemplate>
+              <DataTemplate DataType="m:Cue">
+                <Grid Height="48">
+                  <!-- Running progress fills the row from the left. -->
+                  <ProgressBar Minimum="0" Maximum="1" Value="{Binding Progress}" Height="48" MinHeight="48" CornerRadius="8"
+                               Background="Transparent" Foreground="#264C9AFF" VerticalAlignment="Stretch"
+                               IsVisible="{Binding State, Converter={x:Static ObjectConverters.Equal}, ConverterParameter={x:Static m:CueState.Running}}" />
+                  <Grid ColumnDefinitions="4,70,*,96,76,110,76,104">
+                    <Border Grid.Column="0" CornerRadius="2" Margin="0,8" Background="{Binding State, Converter={x:Static c:StateBrushConverter.Instance}}" />
+                    <Border Grid.Column="0" CornerRadius="2" Margin="0,8" Background="{StaticResource DeckStandby}" IsVisible="{Binding IsStandby}" />
+                    <TextBlock Grid.Column="1" Classes="mono" Margin="14,0" VerticalAlignment="Center" FontSize="14" FontWeight="SemiBold" Text="{Binding Number}" />
+                    <StackPanel Grid.Column="2" Orientation="Horizontal" VerticalAlignment="Center" Spacing="8"
+                                Margin="{Binding Depth, Converter={x:Static c:DepthIndentConverter.Instance}}">
+                      <TextBlock Text="└" Classes="muted" IsVisible="{Binding Depth}" VerticalAlignment="Center" />
+                      <TextBlock Text="{Binding DisplayName}" FontSize="15" FontWeight="Medium" TextTrimming="CharacterEllipsis" VerticalAlignment="Center" />
+                      <Border Background="#33E0463F" CornerRadius="4" Padding="6,1" VerticalAlignment="Center" ToolTip.Tip="{Binding Error}"
+                              IsVisible="{Binding Error, Converter={x:Static ObjectConverters.IsNotNull}}">
+                        <TextBlock Text="failed" FontSize="11" Foreground="#F05A52" />
+                      </Border>
+                    </StackPanel>
+                    <ContentControl Grid.Column="3" Content="{Binding}" ContentTemplate="{StaticResource KindBadge}" VerticalAlignment="Center" />
+                    <TextBlock Grid.Column="4" Classes="mono muted" HorizontalAlignment="Right" VerticalAlignment="Center"
+                               Text="{Binding PreWait, Converter={x:Static c:TimeConverter.Instance}, ConverterParameter=blank}" />
+                    <TextBlock Grid.Column="5" Classes="mono" FontSize="14" HorizontalAlignment="Right" VerticalAlignment="Center"
+                               Text="{Binding Duration, Converter={x:Static c:TimeConverter.Instance}, ConverterParameter=blank}" />
+                    <TextBlock Grid.Column="6" Classes="mono muted" HorizontalAlignment="Right" VerticalAlignment="Center"
+                               Text="{Binding PostWait, Converter={x:Static c:TimeConverter.Instance}, ConverterParameter=blank}" />
+                    <TextBlock Grid.Column="7" Classes="muted" FontSize="12" Margin="18,0,0,0" VerticalAlignment="Center"
+                               Text="{Binding Continue, Converter={x:Static c:ContinueGlyphConverter.Instance}}" />
+                  </Grid>
+                </Grid>
+              </DataTemplate>
+            </ListBox.ItemTemplate>
+          </ListBox>
+        </Grid>
+      </Border>
+
+      <!-- Right column: active cues + inspector -->
+      <Grid Grid.Column="2" RowDefinitions="Auto,*">
+
+        <Border Grid.Row="0" Classes="card" Padding="16,12" Margin="0,0,0,14" IsVisible="{Binding HasActive}">
+          <StackPanel Spacing="10">
+            <StackPanel Orientation="Horizontal" Spacing="8">
+              <Ellipse Width="8" Height="8" Fill="{StaticResource DeckRunning}" VerticalAlignment="Center" />
+              <TextBlock Classes="header" Text="PLAYING" Foreground="{StaticResource DeckRunning}" VerticalAlignment="Center" />
+            </StackPanel>
+            <ItemsControl ItemsSource="{Binding ActiveCues}">
+              <ItemsControl.ItemTemplate>
+                <DataTemplate DataType="m:Cue">
+                  <Grid ColumnDefinitions="*,Auto,Auto" RowDefinitions="Auto,Auto" Margin="0,4">
+                    <StackPanel Orientation="Horizontal" Spacing="8">
+                      <TextBlock Classes="mono muted" Text="{Binding Number}" VerticalAlignment="Center" />
+                      <TextBlock Text="{Binding DisplayName}" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" VerticalAlignment="Center" />
+                    </StackPanel>
+                    <TextBlock Grid.Column="1" Classes="mono" FontSize="15" FontWeight="SemiBold" Margin="10,0" VerticalAlignment="Center"
+                               Text="{Binding Remaining, Converter={x:Static c:RemainingConverter.Instance}}" />
+                    <Button Grid.Column="2" Grid.RowSpan="2" Classes="mini" Content="✕" ToolTip.Tip="Stop this cue" VerticalAlignment="Center"
+                            Command="{Binding $parent[Window].DataContext.StopCueCommand}" CommandParameter="{Binding}" />
+                    <ProgressBar Grid.Row="1" Grid.ColumnSpan="2" Margin="0,6,10,0" Height="4" MinHeight="4" CornerRadius="2"
+                                 Minimum="0" Maximum="1" Value="{Binding Progress}" Foreground="{StaticResource DeckRunning}" />
+                  </Grid>
+                </DataTemplate>
+              </ItemsControl.ItemTemplate>
+            </ItemsControl>
+          </StackPanel>
+        </Border>
+
+        <Border Grid.Row="1" Classes="card">
+          <TabControl Padding="18,0,18,0" Margin="8,4,0,0">
+            <TabItem Header="Inspector">
+              <ScrollViewer Padding="0,0,14,0">
+                <StackPanel Margin="0,0,0,18">
+                  <TextBlock Classes="muted" Margin="0,24" TextWrapping="Wrap" IsVisible="{Binding !HasSelection}"
+                             Text="Select a cue to edit it, or add one from the toolbar." />
+                  <StackPanel IsVisible="{Binding HasSelection}">
+                    <Grid ColumnDefinitions="84,10,*">
+                      <StackPanel>
+                        <TextBlock Classes="label" Text="Number" />
+                        <TextBox Text="{Binding SelectedCue.Number}" />
+                      </StackPanel>
+                      <StackPanel Grid.Column="2">
+                        <TextBlock Classes="label" Text="Name" />
+                        <TextBox Text="{Binding SelectedCue.Name}" Watermark="{Binding SelectedCue.DisplayName}" />
+                      </StackPanel>
+                    </Grid>
+
+                    <TextBlock Classes="section" Text="Timing" />
+                    <Grid ColumnDefinitions="*,10,*">
+                      <StackPanel>
+                        <TextBlock Classes="label" Text="Pre-wait (s)" />
+                        <TextBox Text="{Binding SelectedCue.PreWait}" />
+                      </StackPanel>
+                      <StackPanel Grid.Column="2">
+                        <TextBlock Classes="label" Text="Post-wait (s)" />
+                        <TextBox Text="{Binding SelectedCue.PostWait}" ToolTip.Tip="For auto-continue: seconds from this cue's start to the next cue." />
+                      </StackPanel>
+                    </Grid>
+                    <TextBlock Classes="label" Text="When this cue fires" />
+                    <ComboBox HorizontalAlignment="Stretch" ItemsSource="{x:Static c:Lists.ContinueModes}" SelectedItem="{Binding SelectedCue.Continue}">
+                      <ComboBox.ItemTemplate>
+                        <DataTemplate>
+                          <TextBlock Text="{Binding Converter={x:Static c:ContinueLabelConverter.Instance}}" />
+                        </DataTemplate>
+                      </ComboBox.ItemTemplate>
+                    </ComboBox>
+
+                    <ContentControl Content="{Binding SelectedCue}">
+                      <ContentControl.DataTemplates>
+
+                        <DataTemplate DataType="m:AudioCue">
+                          <StackPanel>
+                            <TextBlock Classes="section" Text="Audio" />
+                            <TextBlock Classes="label" Text="File" />
+                            <Grid ColumnDefinitions="*,8,Auto">
+                              <TextBox Text="{Binding FilePath}" />
+                              <Button Grid.Column="2" Content="Browse…" MinHeight="34" Command="{Binding $parent[Window].DataContext.BrowseAudioCommand}" />
+                            </Grid>
+                            <TextBlock Classes="muted" FontSize="12" Margin="0,6,0,0"
+                                       Text="{Binding FileLength, Converter={x:Static c:TimeConverter.Instance}, StringFormat='Length {0}'}" />
+                            <TextBlock Classes="label" Text="Output" />
+                            <ComboBox HorizontalAlignment="Stretch" ItemsSource="{x:Static c:DeviceConverter.Devices}"
+                                      DisplayMemberBinding="{Binding Name}"
+                                      SelectedItem="{Binding OutputDevice, Converter={x:Static c:DeviceConverter.Instance}}" />
+
+                            <TextBlock Classes="section" Text="Level" />
+                            <Grid ColumnDefinitions="*,10,80">
+                              <Slider Minimum="-60" Maximum="10" Value="{Binding VolumeDb}" VerticalAlignment="Center" />
+                              <TextBox Grid.Column="2" Text="{Binding VolumeDb, StringFormat='0.#'}" />
+                            </Grid>
+                            <Grid ColumnDefinitions="*,10,*">
+                              <StackPanel>
+                                <TextBlock Classes="label" Text="Fade in (s)" />
+                                <TextBox Text="{Binding FadeIn}" />
+                              </StackPanel>
+                              <StackPanel Grid.Column="2">
+                                <TextBlock Classes="label" Text="Fade out (s)" />
+                                <TextBox Text="{Binding FadeOut}" />
+                              </StackPanel>
+                            </Grid>
+
+                            <TextBlock Classes="section" Text="Range" />
+                            <Grid ColumnDefinitions="*,10,*">
+                              <StackPanel>
+                                <TextBlock Classes="label" Text="Start at (s)" />
+                                <TextBox Text="{Binding StartTrim}" />
+                              </StackPanel>
+                              <StackPanel Grid.Column="2">
+                                <TextBlock Classes="label" Text="End at (s, 0 = end)" />
+                                <TextBox Text="{Binding EndTrim}" />
+                              </StackPanel>
+                            </Grid>
+                            <ToggleSwitch Margin="0,12,0,0" OnContent="Loop" OffContent="Loop" IsChecked="{Binding Loop}" />
+                          </StackPanel>
+                        </DataTemplate>
+
+                        <DataTemplate DataType="m:FadeCue">
+                          <StackPanel>
+                            <TextBlock Classes="section" Text="Fade" />
+                            <TextBlock Classes="label" Text="Target cue" />
+                            <ComboBox HorizontalAlignment="Stretch" ItemsSource="{x:Static c:Shared.Rows}"
+                                      SelectedItem="{Binding Target}" DisplayMemberBinding="{Binding DisplayName}" />
+                            <Grid ColumnDefinitions="*,10,*">
+                              <StackPanel>
+                                <TextBlock Classes="label" Text="To level (dB)" />
+                                <TextBox Text="{Binding TargetVolumeDb}" />
+                              </StackPanel>
+                              <StackPanel Grid.Column="2">
+                                <TextBlock Classes="label" Text="Fade time (s)" />
+                                <TextBox Text="{Binding FadeTime}" />
+                              </StackPanel>
+                            </Grid>
+                            <ToggleSwitch Margin="0,12,0,0" OnContent="Stop target at the end" OffContent="Keep target playing" IsChecked="{Binding StopAtEnd}" />
+                          </StackPanel>
+                        </DataTemplate>
+
+                        <DataTemplate DataType="m:StopCue">
+                          <StackPanel>
+                            <TextBlock Classes="section" Text="Stop" />
+                            <TextBlock Classes="label" Text="Target cue (empty stops everything)" />
+                            <Grid ColumnDefinitions="*,8,Auto">
+                              <ComboBox HorizontalAlignment="Stretch" ItemsSource="{x:Static c:Shared.Rows}"
+                                        SelectedItem="{Binding Target}" DisplayMemberBinding="{Binding DisplayName}" />
+                              <Button Grid.Column="2" Content="Clear" MinHeight="34" Click="ClearTarget" />
+                            </Grid>
+                            <TextBlock Classes="label" Text="Fade time (s)" />
+                            <TextBox Text="{Binding FadeTime}" />
+                          </StackPanel>
+                        </DataTemplate>
+
+                        <DataTemplate DataType="m:WaitCue">
+                          <StackPanel>
+                            <TextBlock Classes="section" Text="Wait" />
+                            <TextBlock Classes="label" Text="Wait (s)" />
+                            <TextBox Text="{Binding WaitTime}" />
+                          </StackPanel>
+                        </DataTemplate>
+
+                        <DataTemplate DataType="m:GroupCue">
+                          <TextBlock Classes="muted" TextWrapping="Wrap" Margin="0,20,0,0"
+                                     Text="GO fires every cue in this group at once. Select the group and add cues to put them inside it." />
+                        </DataTemplate>
+
+                        <DataTemplate DataType="m:MemoCue">
+                          <TextBlock Classes="muted" TextWrapping="Wrap" Margin="0,20,0,0" Text="A memo does nothing. Use it as a note or a marker in the list." />
+                        </DataTemplate>
+
+                        <DataTemplate DataType="m:ObsCue">
+                          <StackPanel>
+                            <TextBlock Classes="section" Text="OBS" />
+                            <TextBlock Classes="label" Text="Connection" />
+                            <ComboBox HorizontalAlignment="Stretch" ItemsSource="{x:Static c:Shared.ObsConnections}"
+                                      SelectedValueBinding="{Binding Name}" DisplayMemberBinding="{Binding Name}"
+                                      SelectedValue="{Binding Connection}" />
+                            <TextBlock Classes="label" Text="Action" />
+                            <ComboBox HorizontalAlignment="Stretch" ItemsSource="{x:Static c:Lists.ObsActions}" SelectedItem="{Binding Action}" />
+                            <TextBlock Classes="label" Text="Scene" />
+                            <AutoCompleteBox Text="{Binding SceneName}" ItemsSource="{Binding $parent[Window].DataContext.ObsSceneNames}" FilterMode="ContainsOrdinal" MinimumPrefixLength="0" />
+                            <TextBlock Classes="label" Text="Source or input" />
+                            <TextBox Text="{Binding SourceName}" />
+                            <TextBlock Classes="label" Text="Volume (dB, for Set input volume)" />
+                            <TextBox Text="{Binding VolumeDb}" />
+                          </StackPanel>
+                        </DataTemplate>
+
+                        <DataTemplate DataType="m:AtemCue">
+                          <StackPanel>
+                            <TextBlock Classes="section" Text="ATEM switcher" />
+                            <TextBlock Classes="label" Text="Connection" />
+                            <ComboBox HorizontalAlignment="Stretch" ItemsSource="{x:Static c:Shared.AtemConnections}"
+                                      SelectedValueBinding="{Binding Name}" DisplayMemberBinding="{Binding Name}"
+                                      SelectedValue="{Binding Connection}" />
+                            <TextBlock Classes="label" Text="Action" />
+                            <ComboBox HorizontalAlignment="Stretch" ItemsSource="{x:Static c:Lists.AtemActions}" SelectedItem="{Binding Action}" />
+                            <TextBlock Classes="label" Text="Source" />
+                            <ComboBox HorizontalAlignment="Stretch" ItemsSource="{x:Static c:Lists.AtemSourceIds}" SelectedItem="{Binding Source}">
+                              <ComboBox.ItemTemplate>
+                                <DataTemplate>
+                                  <TextBlock Text="{Binding Converter={x:Static c:AtemSourceNameConverter.Instance}}" />
+                                </DataTemplate>
+                              </ComboBox.ItemTemplate>
+                            </ComboBox>
+                            <TextBlock Classes="muted" FontSize="12" Margin="0,10,0,0" TextWrapping="Wrap"
+                                       Text="Cut to program switches straight away. Set preview, then Auto, runs the switcher's transition." />
+                          </StackPanel>
+                        </DataTemplate>
+
+                      </ContentControl.DataTemplates>
+                    </ContentControl>
+
+                    <TextBlock Classes="section" Text="Notes" />
+                    <TextBox Margin="0,8,0,0" Text="{Binding SelectedCue.Notes}" AcceptsReturn="True" TextWrapping="Wrap" MinHeight="72" />
+                  </StackPanel>
+                </StackPanel>
+              </ScrollViewer>
+            </TabItem>
+
+            <TabItem Header="Connections">
+              <ScrollViewer Padding="0,0,14,0">
+                <StackPanel Margin="0,0,0,18">
+                  <TextBlock Classes="section" Text="OBS" />
+                  <TextBlock Classes="muted" FontSize="12" Margin="0,4,0,6" Text="obs-websocket 5 (OBS 28 and later), default port 4455." />
+                  <ItemsControl ItemsSource="{Binding Show.ObsConnections}">
+                    <ItemsControl.ItemTemplate>
+                      <DataTemplate DataType="m:ObsConnectionConfig">
+                        <Border Background="{StaticResource DeckRaised}" CornerRadius="10" Padding="12" Margin="0,5">
+                          <StackPanel Spacing="8">
+                            <Grid ColumnDefinitions="*,8,Auto">
+                              <TextBox Text="{Binding Name}" Watermark="Name" FontWeight="SemiBold" />
+                              <Button Grid.Column="2" Classes="mini" Content="Remove"
+                                      Command="{Binding $parent[Window].DataContext.RemoveConnectionCommand}" CommandParameter="{Binding}" />
+                            </Grid>
+                            <Grid ColumnDefinitions="*,8,76">
+                              <TextBox Text="{Binding Host}" Watermark="Host" />
+                              <TextBox Grid.Column="2" Text="{Binding Port}" Watermark="Port" />
+                            </Grid>
+                            <TextBox Text="{Binding Password}" PasswordChar="•" Watermark="Password" />
+                          </StackPanel>
+                        </Border>
+                      </DataTemplate>
+                    </ItemsControl.ItemTemplate>
+                  </ItemsControl>
+                  <Button Margin="0,6,0,0" Content="＋  Add OBS" Command="{Binding AddObsConnectionCommand}" />
+
+                  <TextBlock Classes="section" Text="ATEM switcher" />
+                  <TextBlock Classes="muted" FontSize="12" Margin="0,4,0,6" Text="Television Studio HD and other ATEMs, over the network." />
+                  <ItemsControl ItemsSource="{Binding Show.AtemConnections}">
+                    <ItemsControl.ItemTemplate>
+                      <DataTemplate DataType="m:AtemConnectionConfig">
+                        <Border Background="{StaticResource DeckRaised}" CornerRadius="10" Padding="12" Margin="0,5">
+                          <StackPanel Spacing="8">
+                            <Grid ColumnDefinitions="*,8,Auto">
+                              <TextBox Text="{Binding Name}" Watermark="Name" FontWeight="SemiBold" />
+                              <Button Grid.Column="2" Classes="mini" Content="Remove"
+                                      Command="{Binding $parent[Window].DataContext.RemoveConnectionCommand}" CommandParameter="{Binding}" />
+                            </Grid>
+                            <TextBox Text="{Binding Host}" Watermark="IP address" />
+                          </StackPanel>
+                        </Border>
+                      </DataTemplate>
+                    </ItemsControl.ItemTemplate>
+                  </ItemsControl>
+                  <Button Margin="0,6,0,0" Content="＋  Add ATEM" Command="{Binding AddAtemConnectionCommand}" />
+
+                  <Button Classes="accent" Margin="0,24,0,0" Height="38" HorizontalAlignment="Stretch" Content="Apply and connect" Command="{Binding ReconnectCommand}" />
+                  <TextBlock Classes="muted" FontSize="12" TextWrapping="Wrap" Margin="0,8,0,0"
+                             Text="Passwords stay on this computer and are not saved in the show file." />
+
+                  <TextBlock Classes="section" Text="Panic" />
+                  <TextBlock Classes="label" Text="Fade-out time (s)" />
+                  <TextBox Text="{Binding Show.PanicFadeSeconds}" />
+                </StackPanel>
+              </ScrollViewer>
+            </TabItem>
+          </TabControl>
+        </Border>
+      </Grid>
+    </Grid>
+
+    <!-- ===== Status bar ===== -->
+    <Border Grid.Row="3" Background="{StaticResource DeckPanel}" BorderBrush="{StaticResource DeckLine}" BorderThickness="0,1,0,0" Padding="18,7">
+      <DockPanel>
+        <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" Spacing="16">
+          <TextBlock Classes="muted" FontSize="12" Text="Space  GO" />
+          <TextBlock Classes="muted" FontSize="12" Text="Esc  Stop all" />
+          <TextBlock Classes="muted" FontSize="12" Text="↑ ↓  Standby" />
+        </StackPanel>
+        <TextBlock Classes="muted" FontSize="12" Text="{Binding StatusText}" />
+      </DockPanel>
+    </Border>
+  </Grid>
+</Window>

@@ -1,0 +1,216 @@
+using System.Globalization;
+using Avalonia.Data.Converters;
+using Avalonia.Media;
+using CueDeck.Core.Control;
+using CueDeck.Core.Model;
+
+namespace CueDeck.App.Converters;
+
+/// <summary>Seconds as m:ss.f. Null shows as an infinity sign.</summary>
+public sealed class TimeConverter : IValueConverter
+{
+    public static readonly TimeConverter Instance = new();
+
+    public object Convert(object? value, Type targetType, object? parameter, CultureInfo culture) => value switch
+    {
+        null => "∞",
+        double d when d <= 0 && parameter is "blank" => "",
+        double d => Format(d),
+        _ => "",
+    };
+
+    public static string Format(double s)
+    {
+        var t = TimeSpan.FromSeconds(Math.Max(0, s));
+        return t.TotalHours >= 1 ? t.ToString(@"h\:mm\:ss") : t.ToString(@"m\:ss\.f");
+    }
+
+    public object ConvertBack(object? value, Type targetType, object? parameter, CultureInfo culture) =>
+        throw new NotSupportedException();
+}
+
+public sealed class StateBrushConverter : IValueConverter
+{
+    public static readonly StateBrushConverter Instance = new();
+
+    private static readonly IBrush Running = new SolidColorBrush(Color.Parse("#3D8BF2"));
+    private static readonly IBrush PreWait = new SolidColorBrush(Color.Parse("#9B6BF2"));
+    private static readonly IBrush Error = new SolidColorBrush(Color.Parse("#D9433F"));
+
+    public object Convert(object? value, Type targetType, object? parameter, CultureInfo culture) => value switch
+    {
+        CueState.Running => Running,
+        CueState.PreWait => PreWait,
+        CueState.Error => Error,
+        _ => Brushes.Transparent,
+    };
+
+    public object ConvertBack(object? value, Type targetType, object? parameter, CultureInfo culture) =>
+        throw new NotSupportedException();
+}
+
+public sealed class LinkBrushConverter : IValueConverter
+{
+    public static readonly LinkBrushConverter Instance = new();
+
+    public object Convert(object? value, Type targetType, object? parameter, CultureInfo culture) => value switch
+    {
+        LinkStatus.Connected => new SolidColorBrush(Color.Parse("#1FA35B")),
+        LinkStatus.Connecting => new SolidColorBrush(Color.Parse("#F2B33D")),
+        LinkStatus.Failed => new SolidColorBrush(Color.Parse("#D9433F")),
+        _ => new SolidColorBrush(Color.Parse("#5A6070")),
+    };
+
+    public object ConvertBack(object? value, Type targetType, object? parameter, CultureInfo culture) =>
+        throw new NotSupportedException();
+}
+
+public sealed class ContinueGlyphConverter : IValueConverter
+{
+    public static readonly ContinueGlyphConverter Instance = new();
+
+    public object Convert(object? value, Type targetType, object? parameter, CultureInfo culture) => value switch
+    {
+        ContinueMode.AutoContinue => "↳ continue",
+        ContinueMode.AutoFollow => "↓ follow",
+        _ => "",
+    };
+
+    public object ConvertBack(object? value, Type targetType, object? parameter, CultureInfo culture) =>
+        throw new NotSupportedException();
+}
+
+public sealed class KindBrushConverter : IValueConverter
+{
+    public static readonly KindBrushConverter Instance = new();
+
+    public object Convert(object? value, Type targetType, object? parameter, CultureInfo culture) => value switch
+    {
+        "Audio" => new SolidColorBrush(Color.Parse("#3D8BF2")),
+        "Fade" => new SolidColorBrush(Color.Parse("#6BC5F2")),
+        "Stop" => new SolidColorBrush(Color.Parse("#D9433F")),
+        "Wait" => new SolidColorBrush(Color.Parse("#9B6BF2")),
+        "Group" => new SolidColorBrush(Color.Parse("#F2B33D")),
+        "OBS" => new SolidColorBrush(Color.Parse("#B4BCCC")),
+        "ATEM" => new SolidColorBrush(Color.Parse("#F27B3D")),
+        _ => new SolidColorBrush(Color.Parse("#5A6070")),
+    };
+
+    public object ConvertBack(object? value, Type targetType, object? parameter, CultureInfo culture) =>
+        throw new NotSupportedException();
+}
+
+public sealed class DepthIndentConverter : IValueConverter
+{
+    public static readonly DepthIndentConverter Instance = new();
+
+    public object Convert(object? value, Type targetType, object? parameter, CultureInfo culture) =>
+        new Avalonia.Thickness(value is int d ? d * 22 : 0, 0, 0, 0);
+
+    public object ConvertBack(object? value, Type targetType, object? parameter, CultureInfo culture) =>
+        throw new NotSupportedException();
+}
+
+public sealed class AtemSourceNameConverter : IValueConverter
+{
+    public static readonly AtemSourceNameConverter Instance = new();
+
+    public object Convert(object? value, Type targetType, object? parameter, CultureInfo culture) =>
+        value is int id ? $"{AtemSources.NameOf(id)}  ({id})" : "";
+
+    public object ConvertBack(object? value, Type targetType, object? parameter, CultureInfo culture) =>
+        throw new NotSupportedException();
+}
+
+public static class Lists
+{
+    public static ContinueMode[] ContinueModes { get; } = Enum.GetValues<ContinueMode>();
+    public static ObsAction[] ObsActions { get; } = Enum.GetValues<ObsAction>();
+    public static AtemAction[] AtemActions { get; } = Enum.GetValues<AtemAction>();
+    public static IReadOnlyList<int> AtemSourceIds => AtemSources.TelevisionStudioHd;
+}
+
+public sealed class KindTintConverter : IValueConverter
+{
+    public static readonly KindTintConverter Instance = new();
+
+    public object Convert(object? value, Type targetType, object? parameter, CultureInfo culture)
+    {
+        var c = ((SolidColorBrush)KindBrushConverter.Instance.Convert(value, targetType, parameter, culture)).Color;
+        return new SolidColorBrush(Color.FromArgb(0x2E, c.R, c.G, c.B));
+    }
+
+    public object ConvertBack(object? value, Type targetType, object? parameter, CultureInfo culture) =>
+        throw new NotSupportedException();
+}
+
+public sealed class KindGlyphConverter : IValueConverter
+{
+    public static readonly KindGlyphConverter Instance = new();
+
+    public object Convert(object? value, Type targetType, object? parameter, CultureInfo culture) => value switch
+    {
+        "Audio" => "♪",
+        "Fade" => "◢",
+        "Stop" => "■",
+        "Wait" => "◷",
+        "Group" => "▤",
+        "OBS" => "◉",
+        "ATEM" => "⇄",
+        _ => "✎",
+    };
+
+    public object ConvertBack(object? value, Type targetType, object? parameter, CultureInfo culture) =>
+        throw new NotSupportedException();
+}
+
+public sealed class RemainingConverter : IValueConverter
+{
+    public static readonly RemainingConverter Instance = new();
+
+    public object Convert(object? value, Type targetType, object? parameter, CultureInfo culture) =>
+        value is double d ? "−" + TimeConverter.Format(d) : "loop";
+
+    public object ConvertBack(object? value, Type targetType, object? parameter, CultureInfo culture) =>
+        throw new NotSupportedException();
+}
+
+public sealed class ContinueLabelConverter : IValueConverter
+{
+    public static readonly ContinueLabelConverter Instance = new();
+
+    public object Convert(object? value, Type targetType, object? parameter, CultureInfo culture) => value switch
+    {
+        ContinueMode.AutoContinue => "Auto-continue: start the next cue after post-wait",
+        ContinueMode.AutoFollow => "Auto-follow: start the next cue when this one ends",
+        _ => "Do not continue: wait for GO",
+    };
+
+    public object ConvertBack(object? value, Type targetType, object? parameter, CultureInfo culture) =>
+        throw new NotSupportedException();
+}
+
+/// <summary>Maps a device id to its entry in the device list and back.</summary>
+public sealed class DeviceConverter : IValueConverter
+{
+    public static readonly DeviceConverter Instance = new();
+
+    public static IReadOnlyList<CueDeck.Core.Audio.AudioDeviceInfo> Devices { get; set; } = [];
+
+    public object? Convert(object? value, Type targetType, object? parameter, CultureInfo culture) =>
+        Devices.FirstOrDefault(d => d.Id == ((value as string) ?? "")) ?? Devices.FirstOrDefault();
+
+    public object? ConvertBack(object? value, Type targetType, object? parameter, CultureInfo culture) =>
+        (value as CueDeck.Core.Audio.AudioDeviceInfo)?.Id ?? "";
+}
+
+/// <summary>
+/// Stable lists for pickers inside inspector templates. A ComboBox MUST have its items
+/// before its selection binds, or it drops the selection.
+/// </summary>
+public static class Shared
+{
+    public static System.Collections.ObjectModel.ObservableCollection<Cue> Rows { get; set; } = [];
+    public static System.Collections.ObjectModel.ObservableCollection<ObsConnectionConfig> ObsConnections { get; } = [];
+    public static System.Collections.ObjectModel.ObservableCollection<AtemConnectionConfig> AtemConnections { get; } = [];
+}

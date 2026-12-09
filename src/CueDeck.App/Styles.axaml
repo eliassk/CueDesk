@@ -1,0 +1,174 @@
+<Styles xmlns="https://github.com/avaloniaui"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+  <Styles.Resources>
+    <SolidColorBrush x:Key="DeckBackground" Color="#0F1115" />
+    <SolidColorBrush x:Key="DeckPanel" Color="#171A21" />
+    <SolidColorBrush x:Key="DeckRaised" Color="#1F232C" />
+    <SolidColorBrush x:Key="DeckRowHover" Color="#1C2029" />
+    <SolidColorBrush x:Key="DeckRowSelected" Color="#232937" />
+    <SolidColorBrush x:Key="DeckLine" Color="#262B36" />
+    <SolidColorBrush x:Key="DeckMuted" Color="#7D869A" />
+    <SolidColorBrush x:Key="DeckText" Color="#E8EBF2" />
+    <SolidColorBrush x:Key="DeckGo" Color="#22A866" />
+    <SolidColorBrush x:Key="DeckGoHover" Color="#2BC277" />
+    <SolidColorBrush x:Key="DeckGoPressed" Color="#1A8A53" />
+    <SolidColorBrush x:Key="DeckStandby" Color="#F5B83D" />
+    <SolidColorBrush x:Key="DeckDanger" Color="#E0463F" />
+    <SolidColorBrush x:Key="DeckDangerHover" Color="#F05A52" />
+    <SolidColorBrush x:Key="DeckRunning" Color="#4C9AFF" />
+    <LinearGradientBrush x:Key="DeckGoGradient" StartPoint="0%,0%" EndPoint="0%,100%">
+      <GradientStop Offset="0" Color="#2BC277" />
+      <GradientStop Offset="1" Color="#1C9659" />
+    </LinearGradientBrush>
+    <BoxShadows x:Key="DeckGoGlow">0 8 28 0 #5022A866</BoxShadows>
+    <BoxShadows x:Key="DeckCardShadow">0 4 18 0 #40000000</BoxShadows>
+  </Styles.Resources>
+
+  <Style Selector="TextBlock.muted">
+    <Setter Property="Foreground" Value="{StaticResource DeckMuted}" />
+  </Style>
+  <Style Selector="TextBlock.label">
+    <Setter Property="Foreground" Value="{StaticResource DeckMuted}" />
+    <Setter Property="FontSize" Value="12" />
+    <Setter Property="Margin" Value="0,12,0,5" />
+  </Style>
+  <Style Selector="TextBlock.section">
+    <Setter Property="Foreground" Value="{StaticResource DeckText}" />
+    <Setter Property="FontSize" Value="13" />
+    <Setter Property="FontWeight" Value="SemiBold" />
+    <Setter Property="Margin" Value="0,22,0,0" />
+  </Style>
+  <Style Selector="TextBlock.header">
+    <Setter Property="Foreground" Value="{StaticResource DeckMuted}" />
+    <Setter Property="FontSize" Value="10.5" />
+    <Setter Property="FontWeight" Value="SemiBold" />
+    <Setter Property="LetterSpacing" Value="1" />
+  </Style>
+  <Style Selector="TextBlock.mono">
+    <Setter Property="FontFamily" Value="Cascadia Mono, Consolas, SF Mono, Menlo, monospace" />
+    <Setter Property="FontFeatures" Value="+tnum" />
+  </Style>
+
+  <!-- Inputs: a little taller and softer than the defaults. -->
+  <Style Selector="TextBox, ComboBox, AutoCompleteBox">
+    <Setter Property="MinHeight" Value="34" />
+    <Setter Property="CornerRadius" Value="6" />
+  </Style>
+
+  <!-- GO -->
+  <Style Selector="Button.go">
+    <Setter Property="Background" Value="{StaticResource DeckGoGradient}" />
+    <Setter Property="Foreground" Value="White" />
+    <Setter Property="CornerRadius" Value="14" />
+    <Setter Property="BorderThickness" Value="0" />
+    <Setter Property="HorizontalContentAlignment" Value="Center" />
+    <Setter Property="VerticalContentAlignment" Value="Center" />
+    <Setter Property="Transitions">
+      <Transitions>
+        <TransformOperationsTransition Property="RenderTransform" Duration="0:0:0.08" />
+      </Transitions>
+    </Setter>
+  </Style>
+  <Style Selector="Button.go /template/ ContentPresenter">
+    <Setter Property="BoxShadow" Value="{StaticResource DeckGoGlow}" />
+  </Style>
+  <Style Selector="Button.go:pointerover /template/ ContentPresenter">
+    <Setter Property="Background" Value="{StaticResource DeckGoHover}" />
+    <Setter Property="Foreground" Value="White" />
+  </Style>
+  <Style Selector="Button.go:pressed">
+    <Setter Property="RenderTransform" Value="scale(0.97)" />
+  </Style>
+  <Style Selector="Button.go:pressed /template/ ContentPresenter">
+    <Setter Property="Background" Value="{StaticResource DeckGoPressed}" />
+  </Style>
+
+  <!-- Stop / Panic -->
+  <Style Selector="Button.danger">
+    <Setter Property="Background" Value="{StaticResource DeckDanger}" />
+    <Setter Property="Foreground" Value="White" />
+    <Setter Property="CornerRadius" Value="10" />
+    <Setter Property="FontWeight" Value="SemiBold" />
+    <Setter Property="BorderThickness" Value="0" />
+    <Setter Property="HorizontalContentAlignment" Value="Center" />
+    <Setter Property="VerticalContentAlignment" Value="Center" />
+  </Style>
+  <Style Selector="Button.danger:pointerover /template/ ContentPresenter">
+    <Setter Property="Background" Value="{StaticResource DeckDangerHover}" />
+    <Setter Property="Foreground" Value="White" />
+  </Style>
+  <Style Selector="Button.outlineDanger">
+    <Setter Property="Background" Value="Transparent" />
+    <Setter Property="Foreground" Value="{StaticResource DeckDanger}" />
+    <Setter Property="BorderBrush" Value="{StaticResource DeckDanger}" />
+    <Setter Property="BorderThickness" Value="1.5" />
+    <Setter Property="CornerRadius" Value="10" />
+    <Setter Property="FontWeight" Value="SemiBold" />
+    <Setter Property="HorizontalContentAlignment" Value="Center" />
+    <Setter Property="VerticalContentAlignment" Value="Center" />
+  </Style>
+  <Style Selector="Button.outlineDanger:pointerover /template/ ContentPresenter">
+    <Setter Property="Background" Value="#22E0463F" />
+    <Setter Property="Foreground" Value="{StaticResource DeckDangerHover}" />
+  </Style>
+
+  <!-- Toolbar -->
+  <Style Selector="Button.tool">
+    <Setter Property="Background" Value="Transparent" />
+    <Setter Property="BorderThickness" Value="0" />
+    <Setter Property="Padding" Value="10,6" />
+    <Setter Property="CornerRadius" Value="6" />
+    <Setter Property="FontSize" Value="13" />
+  </Style>
+  <Style Selector="Button.tool:pointerover /template/ ContentPresenter">
+    <Setter Property="Background" Value="{StaticResource DeckRaised}" />
+  </Style>
+  <Style Selector="Button.mini">
+    <Setter Property="Background" Value="Transparent" />
+    <Setter Property="BorderThickness" Value="0" />
+    <Setter Property="Padding" Value="6,2" />
+    <Setter Property="CornerRadius" Value="5" />
+    <Setter Property="Foreground" Value="{StaticResource DeckMuted}" />
+  </Style>
+  <Style Selector="Button.mini:pointerover /template/ ContentPresenter">
+    <Setter Property="Background" Value="#33E0463F" />
+    <Setter Property="Foreground" Value="{StaticResource DeckDanger}" />
+  </Style>
+
+  <!-- Cue list rows -->
+  <Style Selector="ListBox.cues > ListBoxItem">
+    <Setter Property="Padding" Value="0" />
+    <Setter Property="Margin" Value="6,1" />
+    <Setter Property="MinHeight" Value="0" />
+    <Setter Property="CornerRadius" Value="8" />
+  </Style>
+  <Style Selector="ListBox.cues > ListBoxItem:pointerover /template/ ContentPresenter">
+    <Setter Property="Background" Value="{StaticResource DeckRowHover}" />
+  </Style>
+  <Style Selector="ListBox.cues > ListBoxItem:selected /template/ ContentPresenter">
+    <Setter Property="Background" Value="{StaticResource DeckRowSelected}" />
+  </Style>
+  <Style Selector="ListBox.cues > ListBoxItem:selected:pointerover /template/ ContentPresenter">
+    <Setter Property="Background" Value="{StaticResource DeckRowSelected}" />
+  </Style>
+
+  <!-- Inspector tabs: calmer headers. -->
+  <Style Selector="TabItem">
+    <Setter Property="FontSize" Value="15" />
+    <Setter Property="MinHeight" Value="40" />
+    <Setter Property="Padding" Value="4,0,16,0" />
+  </Style>
+
+  <Style Selector="Border.card">
+    <Setter Property="Background" Value="{StaticResource DeckPanel}" />
+    <Setter Property="CornerRadius" Value="12" />
+    <Setter Property="BorderBrush" Value="{StaticResource DeckLine}" />
+    <Setter Property="BorderThickness" Value="1" />
+  </Style>
+  <Style Selector="Border.badge">
+    <Setter Property="CornerRadius" Value="5" />
+    <Setter Property="Padding" Value="7,2,8,3" />
+    <Setter Property="HorizontalAlignment" Value="Left" />
+    <Setter Property="VerticalAlignment" Value="Center" />
+  </Style>
+</Styles>

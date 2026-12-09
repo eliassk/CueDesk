@@ -1,0 +1,10 @@
+<Application xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:sty="using:FluentAvalonia.Styling"
+             x:Class="CueDeck.App.App"
+             RequestedThemeVariant="Dark">
+  <Application.Styles>
+    <sty:FluentAvaloniaTheme PreferSystemTheme="False" PreferUserAccentColor="False" CustomAccentColor="#2F9E6E" />
+    <StyleInclude Source="avares://CueDeck/Styles.axaml" />
+  </Application.Styles>
+</Application>
