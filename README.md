@@ -1,6 +1,6 @@
 # CueDeck
 
-A show-control cue player for live events. Build a cue list, press **GO**, and CueDeck plays audio, switches OBS scenes on one or more machines, cuts an ATEM Television Studio HD and puts lyrics up in SongPresentation, in order and on time.
+A show-control cue player for live events. Build a cue list, press **GO**, and CueDeck plays audio, switches OBS scenes on one or more machines, cuts an ATEM Television Studio HD puts lyrics up in SongPresentation and fires lighting playbacks on a ChamSys QuickQ, in order and on time.
 
 ![CueDeck](docs/screenshot.png)
 
@@ -55,6 +55,7 @@ Every cue has a **pre-wait** (delay before its action), and a **Then** mode:
 | Memo | Does nothing; a note in the list. |
 | OBS | Sets the program or preview scene, runs the studio-mode transition, shows/hides a source, mutes or sets an input's volume, or starts/stops streaming or recording, on a named OBS connection. |
 | ATEM | Cuts an input to program, sets preview, or runs Cut or Auto on an ATEM switcher. |
+| Light | Triggers a playback on a ChamSys QuickQ console: Go, activate, release, set level, pause (OSC) or back (Ethernet Remote). |
 | Lyrics | Controls SongPresentation: show a song (picked from its library) at a slide, show by collection and number, next/previous slide, next/previous setlist song, load a saved setlist, blank, unblank or clear. |
 
 ## Connections
@@ -63,7 +64,24 @@ Open the **Connections** tab, add your OBS machines and the ATEM, then **Apply a
 
 - **OBS**: enable *Tools → WebSocket Server Settings* in OBS 28+. Default port is 4455. Passwords are kept in `%AppData%\CueDeck\secrets.json`, never in the show file.
 - **SongPresentation**: enter the operator laptop's IP or `<computer-name>.local` and port 4000. CueDeck sends the same WebSocket actions as the SongPresentation phone remote, so nothing needs to change in SongPresentation. Songs and saved setlists are read from it for the pickers.
+- **QuickQ**: enter the console's IP address and pick the protocol. On the console, enable OSC (listens on UDP 8000) or Ethernet Remote Control (UDP 6553) in *Settings → Network → Protocols*. Neither protocol confirms delivery, so the status dot only shows the link is set up.
 - **ATEM**: enter the switcher's IP address (shown in ATEM Setup). CueDeck talks the switcher's network protocol directly on UDP 9910; no Blackmagic software is needed. Input names are read from the switcher.
+
+## Planning mode and moving a show
+
+Switch the top-bar toggle to **Planning** to build an event away from the venue. Planning mode disconnects OBS, ATEM, SongPresentation and QuickQ and turns GO off, so nothing reaches real gear.
+
+When the show is ready, use **File → Export show package…**. It writes one `.cuedeck` file with the show and every audio file it uses. On the show PC, use **File → Import show package…**, pick the file and a folder; CueDeck unpacks it there and opens the show. Connections keep their names and addresses, so check them in the Connections tab at the venue. OBS passwords are not in the package and MUST be entered on the show PC.
+
+## Claude (MCP)
+
+CueDeck runs a local MCP server at `http://127.0.0.1:3790/mcp` while it is open (the address is in the status bar). Connect Claude Code to it:
+
+```
+claude mcp add --transport http cuedeck http://127.0.0.1:3790/mcp
+```
+
+Then ask, for example: *"Build the cues for Sunday: walk-in music looping, then song 12 live in SongPresentation together with OBS scene Camera and ATEM input 2, then light playback 3."* Claude can read the show, find songs, add, change, move and delete cues, renumber, save, and fire GO or Stop all for rehearsal. GO is refused in planning mode. The server listens on this computer only.
 
 ## Show files
 

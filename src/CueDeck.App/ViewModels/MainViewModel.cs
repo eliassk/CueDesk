@@ -81,6 +81,80 @@ public sealed partial class MainViewModel : ObservableObject
     [ObservableProperty] private string _statusText = "Ready";
     [ObservableProperty] private string _clock = "";
     [ObservableProperty] private bool _isDirty;
+    [ObservableProperty] private string _mcpStatus = "MCP starting…";
+
+    /// <summary>Planning mode: no connections to gear and no GO, for building a show away from the venue.</summary>
+    [ObservableProperty] private bool _isPlanning;
+
+    async partial void OnIsPlanningChanged(bool value)
+    {
+        Engine.StopAll();
+        if (value)
+        {
+            await Connections.DisposeAsync();
+            StatusText = "Planning mode: gear is disconnected and GO is off";
+        }
+        else
+        {
+            await Reconnect();
+        }
+        GoCommand.NotifyCanExecuteChanged();
+    }
+
+    private bool CanGo() => !IsPlanning;
+
+    private static readonly FilePickerFileType PackageType = new("CueDeck show package") { Patterns = ["*" + ShowPackage.Extension] };
+
+    [RelayCommand]
+    private async Task ExportPackage()
+    {
+        if (_top is null) return;
+        var file = await _top.StorageProvider.SaveFilePickerAsync(new FilePickerSaveOptions
+        {
+            Title = "Export show package",
+            SuggestedFileName = Show.Name + ShowPackage.Extension,
+            DefaultExtension = ShowPackage.Extension,
+            FileTypeChoices = [PackageType],
+        });
+        if (file?.TryGetLocalPath() is not { } path) return;
+        try
+        {
+            var missing = await Task.Run(() => ShowPackage.Export(Show, path));
+            StatusText = missing.Count == 0
+                ? $"Exported {Path.GetFileName(path)}"
+                : $"Exported {Path.GetFileName(path)}, but {missing.Count} audio file(s) were missing: {string.Join(", ", missing.Select(Path.GetFileName))}";
+        }
+        catch (Exception ex)
+        {
+            StatusText = $"Could not export: {ex.Message}";
+        }
+    }
+
+    [RelayCommand]
+    private async Task ImportPackage()
+    {
+        if (_top is null) return;
+        var files = await _top.StorageProvider.OpenFilePickerAsync(new FilePickerOpenOptions
+        {
+            Title = "Import show package",
+            FileTypeFilter = [PackageType],
+        });
+        if (files is not [var f] || f.TryGetLocalPath() is not { } package) return;
+        var folders = await _top.StorageProvider.OpenFolderPickerAsync(new FolderPickerOpenOptions
+        {
+            Title = "Choose a folder for the show and its media",
+        });
+        if (folders is not [var folder] || folder.TryGetLocalPath() is not { } dir) return;
+        try
+        {
+            var showPath = await Task.Run(() => ShowPackage.Import(package, dir));
+            await OpenPathAsync(showPath);
+        }
+        catch (Exception ex)
+        {
+            StatusText = $"Could not import: {ex.Message}";
+        }
+    }
 
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(StandbyText), nameof(HasSelection))]
@@ -106,10 +180,11 @@ public sealed partial class MainViewModel : ObservableObject
 
     // ---- Show control ----
 
-    [RelayCommand]
+    [RelayCommand(CanExecute = nameof(CanGo))]
     private void Go()
     {
-        if (SelectedCue is not { } cue) return;
+        // Space calls Execute directly, so the planning check MUST live here too.
+        if (IsPlanning || SelectedCue is not { } cue) return;
         var next = Engine.NextAfterGo(cue, Rows);
         Engine.Go(cue);
         SelectedCue = next;
@@ -144,6 +219,7 @@ public sealed partial class MainViewModel : ObservableObject
             "Group" => new GroupCue(),
             "OBS" => new ObsCue { Connection = Show.ObsConnections.FirstOrDefault()?.Name ?? "" },
             "ATEM" => new AtemCue { Connection = Show.AtemConnections.FirstOrDefault()?.Name ?? "" },
+            "Light" => new LightCue { Connection = Show.LightConnections.FirstOrDefault()?.Name ?? "" },
             "Song" => new SongCue { Connection = Show.SongConnections.FirstOrDefault()?.Name ?? "" },
             _ => new MemoCue(),
         };
@@ -186,6 +262,71 @@ public sealed partial class MainViewModel : ObservableObject
         SelectedCue = cue;
     }
 
+    public enum DropPlace { Before, After, Into }
+
+    /// <summary>
+    /// Where a drop lands from the pointer's height in the row (0 top, 1 bottom).
+    /// The middle half of a group row drops into the group.
+    /// </summary>
+    public static DropPlace PlaceFor(Cue target, double y) =>
+        target is GroupCue && y is > 0.25 and < 0.75 ? DropPlace.Into
+        : y < 0.5 ? DropPlace.Before : DropPlace.After;
+
+    /// <summary>True when the cue may land at the target: never onto itself or inside its own group.</summary>
+    public bool CanMove(Cue cue, Cue target, DropPlace place)
+    {
+        if (cue == target) return false;
+        if (cue is GroupCue g && g.Children.Count > 0 && IsInside(target, g)) return false;
+        return place != DropPlace.Into || target is GroupCue;
+    }
+
+    private bool IsInside(Cue c, GroupCue group) =>
+        group.Children.Contains(c) || group.Children.OfType<GroupCue>().Any(sub => IsInside(c, sub));
+
+    /// <summary>Moves a cue before or after another cue, or to the end of a group.</summary>
+    public void MoveCue(Cue cue, Cue target, DropPlace place)
+    {
+        if (!CanMove(cue, target, place) || Show.ContainerOf(cue) is not { } from) return;
+        from.Remove(cue);
+        if (place == DropPlace.Into && target is GroupCue g)
+        {
+            g.Children.Add(cue);
+        }
+        else if (Show.ContainerOf(target) is { } to)
+        {
+            to.Insert(to.IndexOf(target) + (place == DropPlace.After ? 1 : 0), cue);
+        }
+        Changed();
+        SelectedCue = cue;
+    }
+
+    [RelayCommand]
+    private void MoveIntoGroupAbove()
+    {
+        if (SelectedCue is not { } cue || Show.ContainerOf(cue) is not { } list) return;
+        var i = list.IndexOf(cue);
+        var group = list.Take(i).Reverse().OfType<GroupCue>().FirstOrDefault();
+        if (group is null)
+        {
+            StatusText = "There is no group above this cue";
+            return;
+        }
+        MoveCue(cue, group, DropPlace.Into);
+    }
+
+    [RelayCommand]
+    private void MoveOutOfGroup()
+    {
+        if (SelectedCue is not { } cue) return;
+        var parent = Show.AllCues().OfType<GroupCue>().FirstOrDefault(g => g.Children.Contains(cue));
+        if (parent is null)
+        {
+            StatusText = "This cue is not in a group";
+            return;
+        }
+        MoveCue(cue, parent, DropPlace.After);
+    }
+
     [RelayCommand]
     private void Renumber()
     {
@@ -209,6 +350,9 @@ public sealed partial class MainViewModel : ObservableObject
         cue.FileLength = await Task.Run(() => AudioFiles.ProbeLength(path));
         IsDirty = true;
     }
+
+    /// <summary>Call after cues are added, removed or moved outside the UI.</summary>
+    public void StructureChanged() => Changed();
 
     private void Changed()
     {
@@ -251,6 +395,13 @@ public sealed partial class MainViewModel : ObservableObject
     }
 
     [RelayCommand]
+    private void AddLightConnection()
+    {
+        Show.LightConnections.Add(new LightConnectionConfig { Name = Show.LightConnections.Count == 0 ? "QuickQ" : $"QuickQ {Show.LightConnections.Count + 1}" });
+        IsDirty = true;
+    }
+
+    [RelayCommand]
     private void AddSongConnection()
     {
         Show.SongConnections.Add(new SongConnectionConfig { Name = Show.SongConnections.Count == 0 ? "Lyrics" : $"Lyrics {Show.SongConnections.Count + 1}" });
@@ -261,6 +412,7 @@ public sealed partial class MainViewModel : ObservableObject
     private void RemoveConnection(object? config)
     {
         if (config is SongConnectionConfig sc) Show.SongConnections.Remove(sc);
+        if (config is LightConnectionConfig lc) Show.LightConnections.Remove(lc);
         if (config is ObsConnectionConfig o) Show.ObsConnections.Remove(o);
         if (config is AtemConnectionConfig a) Show.AtemConnections.Remove(a);
         IsDirty = true;
@@ -269,6 +421,11 @@ public sealed partial class MainViewModel : ObservableObject
     [RelayCommand]
     private async Task Reconnect()
     {
+        if (IsPlanning)
+        {
+            StatusText = "Planning mode: connections stay off";
+            return;
+        }
         foreach (var o in Connections.Obs) o.PropertyChanged -= OnObsChanged;
         foreach (var sp in Connections.Songs) sp.PropertyChanged -= OnSongsChanged;
         await Connections.ApplyAsync(Show);
@@ -347,7 +504,7 @@ public sealed partial class MainViewModel : ObservableObject
         if (file?.TryGetLocalPath() is { } path) Save(path);
     }
 
-    private void Save(string path)
+    public void Save(string path)
     {
         try
         {
@@ -386,6 +543,8 @@ public sealed partial class MainViewModel : ObservableObject
         show.AtemConnections = Converters.Shared.AtemConnections;
         Sync(Converters.Shared.SongConnections, show.SongConnections);
         show.SongConnections = Converters.Shared.SongConnections;
+        Sync(Converters.Shared.LightConnections, show.LightConnections);
+        show.LightConnections = Converters.Shared.LightConnections;
         Show = show;
         ShowPath = path;
         Engine.Show = show;

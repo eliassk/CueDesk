@@ -25,6 +25,7 @@ public enum CueState { Idle, PreWait, Running, Done, Error }
 [JsonDerivedType(typeof(ObsCue), "obs")]
 [JsonDerivedType(typeof(AtemCue), "atem")]
 [JsonDerivedType(typeof(SongCue), "song")]
+[JsonDerivedType(typeof(LightCue), "light")]
 public abstract partial class Cue : ObservableObject
 {
     public Guid Id { get; set; } = Guid.NewGuid();
@@ -42,12 +43,12 @@ public abstract partial class Cue : ObservableObject
     [JsonIgnore] public virtual double? Duration => 0;
 
     // Runtime state. It MUST NOT be saved.
-    [JsonIgnore][ObservableProperty] private CueState _state;
-    [JsonIgnore][ObservableProperty] private double _elapsed;
-    [JsonIgnore][ObservableProperty] private double _progress;
-    [JsonIgnore][ObservableProperty] private string? _error;
-    [JsonIgnore][ObservableProperty] private int _depth;
-    [JsonIgnore][ObservableProperty] private bool _isStandby;
+    [ObservableProperty][property: JsonIgnore] private CueState _state;
+    [ObservableProperty][property: JsonIgnore] private double _elapsed;
+    [ObservableProperty][property: JsonIgnore] private double _progress;
+    [ObservableProperty][property: JsonIgnore] private string? _error;
+    [ObservableProperty][property: JsonIgnore] private int _depth;
+    [ObservableProperty][property: JsonIgnore] private bool _isStandby;
 
     /// <summary>Seconds left in the action, or null when the length is unknown.</summary>
     [JsonIgnore] public double? Remaining => Duration is { } d ? Math.Max(0, d - Elapsed) : null;
@@ -69,7 +70,7 @@ public abstract partial class Cue : ObservableObject
 
 public partial class AudioCue : Cue
 {
-    public override string Kind => "Audio";
+    [JsonIgnore] public override string Kind => "Audio";
 
     [ObservableProperty] private string _filePath = "";
     /// <summary>Output device id from the audio backend. Null uses the default device.</summary>
@@ -82,9 +83,9 @@ public partial class AudioCue : Cue
     /// <summary>End point in seconds from file start. Zero plays to the end of the file.</summary>
     [ObservableProperty] private double _endTrim;
 
-    [JsonIgnore][ObservableProperty] private double? _fileLength;
+    [ObservableProperty][property: JsonIgnore] private double? _fileLength;
 
-    public override double? Duration
+    [JsonIgnore] public override double? Duration
     {
         get
         {
@@ -115,7 +116,7 @@ public abstract partial class TargetedCue : Cue
 {
     [ObservableProperty] private Guid? _targetId;
 
-    [JsonIgnore][ObservableProperty] private Cue? _target;
+    [ObservableProperty][property: JsonIgnore] private Cue? _target;
 
     partial void OnTargetChanged(Cue? value)
     {
@@ -126,14 +127,14 @@ public abstract partial class TargetedCue : Cue
 
 public partial class FadeCue : TargetedCue
 {
-    public override string Kind => "Fade";
+    [JsonIgnore] public override string Kind => "Fade";
 
     /// <summary>Target level in dB. -60 or lower is treated as silence.</summary>
     [ObservableProperty] private double _targetVolumeDb = -60;
     [ObservableProperty] private double _fadeTime = 3;
     [ObservableProperty] private bool _stopAtEnd = true;
 
-    public override double? Duration => FadeTime;
+    [JsonIgnore] public override double? Duration => FadeTime;
 
     protected override string DefaultName() => Target is null ? "Fade" : $"Fade {Target.DisplayName}";
 
@@ -142,11 +143,11 @@ public partial class FadeCue : TargetedCue
 
 public partial class StopCue : TargetedCue
 {
-    public override string Kind => "Stop";
+    [JsonIgnore] public override string Kind => "Stop";
 
     [ObservableProperty] private double _fadeTime;
 
-    public override double? Duration => FadeTime;
+    [JsonIgnore] public override double? Duration => FadeTime;
 
     protected override string DefaultName() => Target is null ? "Stop all" : $"Stop {Target.DisplayName}";
 
@@ -155,22 +156,22 @@ public partial class StopCue : TargetedCue
 
 public partial class WaitCue : Cue
 {
-    public override string Kind => "Wait";
+    [JsonIgnore] public override string Kind => "Wait";
 
     [ObservableProperty] private double _waitTime = 1;
 
-    public override double? Duration => WaitTime;
+    [JsonIgnore] public override double? Duration => WaitTime;
 
     partial void OnWaitTimeChanged(double value) => NotifyDisplay();
 }
 
 public partial class GroupCue : Cue
 {
-    public override string Kind => "Group";
+    [JsonIgnore] public override string Kind => "Group";
 
     public ObservableCollection<Cue> Children { get; set; } = [];
 
-    public override double? Duration
+    [JsonIgnore] public override double? Duration
     {
         get
         {
@@ -188,7 +189,7 @@ public partial class GroupCue : Cue
 
 public partial class MemoCue : Cue
 {
-    public override string Kind => "Memo";
+    [JsonIgnore] public override string Kind => "Memo";
 }
 
 public enum ObsAction
@@ -209,7 +210,7 @@ public enum ObsAction
 
 public partial class ObsCue : Cue
 {
-    public override string Kind => "OBS";
+    [JsonIgnore] public override string Kind => "OBS";
 
     [ObservableProperty] private string _connection = "";
     [ObservableProperty] private ObsAction _action;
@@ -235,7 +236,7 @@ public enum AtemAction { CutToProgram, SetPreview, Cut, Auto }
 
 public partial class AtemCue : Cue
 {
-    public override string Kind => "ATEM";
+    [JsonIgnore] public override string Kind => "ATEM";
 
     [ObservableProperty] private string _connection = "";
     [ObservableProperty] private AtemAction _action;
@@ -271,7 +272,7 @@ public enum SongAction
 /// <summary>Controls SongPresentation lyrics.</summary>
 public partial class SongCue : Cue
 {
-    public override string Kind => "Lyrics";
+    [JsonIgnore] public override string Kind => "Lyrics";
 
     [ObservableProperty] private string _connection = "";
     [ObservableProperty] private SongAction _action;
@@ -303,4 +304,30 @@ public partial class SongCue : Cue
     partial void OnCollectionChanged(string value) => NotifyDisplay();
     partial void OnSongNumberChanged(string value) => NotifyDisplay();
     partial void OnSetlistNameChanged(string value) => NotifyDisplay();
+}
+
+public enum LightProtocol { Osc, EthernetRemote }
+
+public enum LightAction { Go, Activate, Release, SetLevel, Pause, Back }
+
+/// <summary>Triggers a playback on a ChamSys QuickQ lighting console.</summary>
+public partial class LightCue : Cue
+{
+    [JsonIgnore] public override string Kind => "Light";
+
+    [ObservableProperty] private string _connection = "";
+    [ObservableProperty] private LightAction _action;
+    [ObservableProperty] private int _playback = 1;
+    /// <summary>Level in percent, for <see cref="LightAction.SetLevel"/>.</summary>
+    [ObservableProperty] private double _level = 100;
+
+    protected override string DefaultName() => Action switch
+    {
+        LightAction.SetLevel => $"Light PB {Playback} to {Level:0}%",
+        _ => $"Light PB {Playback} {Action.ToString().ToLowerInvariant()}",
+    };
+
+    partial void OnActionChanged(LightAction value) => NotifyDisplay();
+    partial void OnPlaybackChanged(int value) => NotifyDisplay();
+    partial void OnLevelChanged(double value) => NotifyDisplay();
 }

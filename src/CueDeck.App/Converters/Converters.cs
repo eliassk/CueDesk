@@ -94,6 +94,7 @@ public sealed class KindBrushConverter : IValueConverter
         "OBS" => new SolidColorBrush(Color.Parse("#B4BCCC")),
         "ATEM" => new SolidColorBrush(Color.Parse("#F27B3D")),
         "Lyrics" => new SolidColorBrush(Color.Parse("#E36FD6")),
+        "Light" => new SolidColorBrush(Color.Parse("#F2E14C")),
         _ => new SolidColorBrush(Color.Parse("#5A6070")),
     };
 
@@ -129,6 +130,8 @@ public static class Lists
     public static ObsAction[] ObsActions { get; } = Enum.GetValues<ObsAction>();
     public static AtemAction[] AtemActions { get; } = Enum.GetValues<AtemAction>();
     public static SongAction[] SongActions { get; } = Enum.GetValues<SongAction>();
+    public static LightAction[] LightActions { get; } = Enum.GetValues<LightAction>();
+    public static LightProtocol[] LightProtocols { get; } = Enum.GetValues<LightProtocol>();
     public static IReadOnlyList<int> AtemSourceIds => AtemSources.TelevisionStudioHd;
 }
 
@@ -216,6 +219,7 @@ public static class Shared
     public static System.Collections.ObjectModel.ObservableCollection<ObsConnectionConfig> ObsConnections { get; } = [];
     public static System.Collections.ObjectModel.ObservableCollection<AtemConnectionConfig> AtemConnections { get; } = [];
     public static System.Collections.ObjectModel.ObservableCollection<SongConnectionConfig> SongConnections { get; } = [];
+    public static System.Collections.ObjectModel.ObservableCollection<LightConnectionConfig> LightConnections { get; } = [];
     public static System.Collections.ObjectModel.ObservableCollection<CueDeck.Core.Control.SongInfo> Songs { get; } = [];
     public static System.Collections.ObjectModel.ObservableCollection<string> Setlists { get; } = [];
 }
@@ -236,6 +240,25 @@ public sealed class SongActionLabelConverter : IValueConverter
         SongAction.Blank => "Blank the displays",
         SongAction.Unblank => "Show the displays again",
         SongAction.Clear => "Clear the live song",
+        _ => value?.ToString() ?? "",
+    };
+
+    public object ConvertBack(object? value, Type targetType, object? parameter, CultureInfo culture) =>
+        throw new NotSupportedException();
+}
+
+public sealed class LightActionLabelConverter : IValueConverter
+{
+    public static readonly LightActionLabelConverter Instance = new();
+
+    public object Convert(object? value, Type targetType, object? parameter, CultureInfo culture) => value switch
+    {
+        LightAction.Go => "Go: next cue on the playback",
+        LightAction.Activate => "Activate playback",
+        LightAction.Release => "Release playback",
+        LightAction.SetLevel => "Set playback level",
+        LightAction.Pause => "Pause playback (OSC only)",
+        LightAction.Back => "Back one cue (Ethernet Remote only)",
         _ => value?.ToString() ?? "",
     };
 

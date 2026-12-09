@@ -113,4 +113,50 @@ public class EngineTests
         Assert.Equal(3, Assert.IsType<AtemCue>(loaded.Cues[2]).Source);
         Assert.Equal("Cam", Assert.IsType<ObsCue>(loaded.Cues[3]).SceneName);
     }
+
+    [Fact]
+    public void Package_carries_media_and_rewrites_paths()
+    {
+        var src = Directory.CreateTempSubdirectory().FullName;
+        Directory.CreateDirectory(Path.Combine(src, "a"));
+        Directory.CreateDirectory(Path.Combine(src, "b"));
+        File.WriteAllText(Path.Combine(src, "a", "x.wav"), "one");
+        File.WriteAllText(Path.Combine(src, "b", "x.wav"), "two");
+        var show = new Show
+        {
+            BaseDirectory = src,
+            Cues =
+            {
+                new AudioCue { FilePath = "a/x.wav" },
+                new GroupCue { Children = { new AudioCue { FilePath = "b/x.wav" } } },
+                new AudioCue { FilePath = "missing.wav" },
+            },
+        };
+
+        var pkg = Path.Combine(src, "Event" + ShowPackage.Extension);
+        var missing = ShowPackage.Export(show, pkg);
+        var dest = Directory.CreateTempSubdirectory().FullName;
+        var loaded = ShowFile.Load(ShowPackage.Import(pkg, dest));
+
+        Assert.Single(missing);
+        Assert.Equal("a/x.wav", show.Cues.OfType<AudioCue>().First().FilePath);
+        var first = Assert.IsType<AudioCue>(loaded.Cues[0]);
+        var nested = Assert.IsType<AudioCue>(Assert.IsType<GroupCue>(loaded.Cues[1]).Children[0]);
+        Assert.Equal("one", File.ReadAllText(loaded.ResolveMedia(first.FilePath)));
+        Assert.Equal("two", File.ReadAllText(loaded.ResolveMedia(nested.FilePath)));
+        Assert.True(File.Exists(Path.Combine(dest, "Event" + ShowFile.Extension)));
+    }
+
+    [Fact]
+    public void Show_file_holds_no_runtime_or_computed_fields()
+    {
+        var audio = new AudioCue { FilePath = "a.wav", FileLength = 3, State = CueState.Running, Elapsed = 1 };
+        var show = new Show { Cues = { audio, new FadeCue { Target = audio }, new LightCue { Playback = 2 } } };
+
+        var json = ShowFile.Serialize(show);
+
+        foreach (var key in new[] { "\"state\"", "\"elapsed\"", "\"progress\"", "\"kind\"", "\"duration\"", "\"target\"", "\"fileLength\"", "\"isStandby\"", "\"displayName\"" })
+            Assert.DoesNotContain(key, json);
+        Assert.Contains("\"targetId\"", json);
+    }
 }

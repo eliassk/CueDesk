@@ -13,6 +13,7 @@ public sealed class Show
     public ObservableCollection<ObsConnectionConfig> ObsConnections { get; set; } = [];
     public ObservableCollection<AtemConnectionConfig> AtemConnections { get; set; } = [];
     public ObservableCollection<SongConnectionConfig> SongConnections { get; set; } = [];
+    public ObservableCollection<LightConnectionConfig> LightConnections { get; set; } = [];
     public double PanicFadeSeconds { get; set; } = 1.5;
 
     /// <summary>Folder of the show file. Relative media paths resolve against it.</summary>
@@ -72,7 +73,7 @@ public sealed partial class ObsConnectionConfig : ObservableObject
     [ObservableProperty] private int _port = 4455;
 
     /// <summary>Kept in the local secret store, never in the show file.</summary>
-    [JsonIgnore][ObservableProperty] private string _password = "";
+    [ObservableProperty][property: JsonIgnore] private string _password = "";
 }
 
 public sealed partial class AtemConnectionConfig : ObservableObject
@@ -86,6 +87,13 @@ public sealed partial class SongConnectionConfig : ObservableObject
     [ObservableProperty] private string _name = "Lyrics";
     [ObservableProperty] private string _host = "127.0.0.1";
     [ObservableProperty] private int _port = 4000;
+}
+
+public sealed partial class LightConnectionConfig : ObservableObject
+{
+    [ObservableProperty] private string _name = "QuickQ";
+    [ObservableProperty] private string _host = "192.168.1.50";
+    [ObservableProperty] private LightProtocol _protocol = LightProtocol.Osc;
 }
 
 /// <summary>Known ATEM Television Studio HD sources. Names update from the switcher when connected.</summary>

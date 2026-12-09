@@ -26,10 +26,29 @@ public partial class App : Application
             var window = new MainWindow { DataContext = vm };
             vm.Attach(window);
             desktop.MainWindow = window;
-            desktop.ShutdownRequested += (_, _) => vm.Shutdown();
+            var mcp = new Mcp.McpHost();
+            desktop.ShutdownRequested += (_, _) =>
+            {
+                vm.Shutdown();
+                _ = mcp.DisposeAsync().AsTask();
+            };
+            _ = StartMcpAsync(mcp, vm);
             if (desktop.Args is [var path, ..]) _ = vm.OpenPathAsync(path);
         }
 
         base.OnFrameworkInitializationCompleted();
+    }
+
+    private static async Task StartMcpAsync(Mcp.McpHost mcp, MainViewModel vm)
+    {
+        try
+        {
+            await mcp.StartAsync(vm);
+            vm.McpStatus = $"MCP {Mcp.McpHost.Url}";
+        }
+        catch (Exception ex)
+        {
+            vm.McpStatus = $"MCP off: {ex.Message}";
+        }
     }
 }

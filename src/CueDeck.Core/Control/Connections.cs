@@ -10,6 +10,7 @@ public sealed class Connections : IAsyncDisposable
     public ObservableCollection<ObsClient> Obs { get; } = [];
     public ObservableCollection<AtemClient> Atem { get; } = [];
     public ObservableCollection<SongPresentationClient> Songs { get; } = [];
+    public ObservableCollection<QuickQClient> Lights { get; } = [];
 
     /// <summary>Drops all links and connects to everything the show lists.</summary>
     public async Task ApplyAsync(Show show)
@@ -33,6 +34,15 @@ public sealed class Connections : IAsyncDisposable
             Songs.Add(client);
             client.Start();
         }
+        foreach (var c in show.LightConnections)
+            Lights.Add(new QuickQClient(c.Name, c.Host, c.Protocol));
+    }
+
+    public Task RunAsync(LightCue cue, CancellationToken ct)
+    {
+        var q = (string.IsNullOrEmpty(cue.Connection) && Lights.Count == 1 ? Lights[0] : Lights.FirstOrDefault(l => l.Name == cue.Connection))
+                ?? throw new InvalidOperationException($"No QuickQ connection named \"{cue.Connection}\".");
+        return q.RunAsync(cue, ct);
     }
 
     public async Task RunAsync(SongCue cue, CancellationToken ct)
@@ -123,5 +133,7 @@ public sealed class Connections : IAsyncDisposable
         Obs.Clear();
         Atem.Clear();
         Songs.Clear();
+        foreach (var l in Lights) l.Dispose();
+        Lights.Clear();
     }
 }

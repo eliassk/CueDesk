@@ -169,6 +169,10 @@ public sealed class CueEngine(AudioRouter? audio, Connections connections)
                 await connections.RunAsync(o, ct);
                 break;
 
+            case LightCue lc:
+                await connections.RunAsync(lc, ct);
+                break;
+
             case SongCue sc:
                 await connections.RunAsync(sc, ct);
                 break;

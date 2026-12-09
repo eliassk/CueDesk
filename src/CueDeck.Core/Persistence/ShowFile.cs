@@ -8,7 +8,7 @@ public static class ShowFile
 {
     public const string Extension = ".cueshow";
 
-    private static readonly JsonSerializerOptions Options = new()
+    public static readonly JsonSerializerOptions Options = new()
     {
         WriteIndented = true,
         PropertyNamingPolicy = JsonNamingPolicy.CamelCase,
