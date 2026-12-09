@@ -24,6 +24,7 @@ public enum CueState { Idle, PreWait, Running, Done, Error }
 [JsonDerivedType(typeof(MemoCue), "memo")]
 [JsonDerivedType(typeof(ObsCue), "obs")]
 [JsonDerivedType(typeof(AtemCue), "atem")]
+[JsonDerivedType(typeof(SongCue), "song")]
 public abstract partial class Cue : ObservableObject
 {
     public Guid Id { get; set; } = Guid.NewGuid();
@@ -251,4 +252,55 @@ public partial class AtemCue : Cue
 
     partial void OnActionChanged(AtemAction value) => NotifyDisplay();
     partial void OnSourceChanged(int value) => NotifyDisplay();
+}
+
+public enum SongAction
+{
+    ShowSong,
+    GoToNumber,
+    NextSlide,
+    PreviousSlide,
+    NextSetlistSong,
+    PreviousSetlistSong,
+    LoadSetlist,
+    Blank,
+    Unblank,
+    Clear,
+}
+
+/// <summary>Controls SongPresentation lyrics.</summary>
+public partial class SongCue : Cue
+{
+    public override string Kind => "Lyrics";
+
+    [ObservableProperty] private string _connection = "";
+    [ObservableProperty] private SongAction _action;
+    [ObservableProperty] private string _songId = "";
+    /// <summary>Title shown in the list. The song is found by <see cref="SongId"/>.</summary>
+    [ObservableProperty] private string _songTitle = "";
+    /// <summary>Zero-based slide to open the song on.</summary>
+    [ObservableProperty] private int _slide;
+    [ObservableProperty] private string _collection = "";
+    [ObservableProperty] private string _songNumber = "";
+    [ObservableProperty] private string _setlistName = "";
+
+    protected override string DefaultName() => Action switch
+    {
+        SongAction.ShowSong => string.IsNullOrEmpty(SongTitle) ? "Show song" : $"Lyrics: {SongTitle}",
+        SongAction.GoToNumber => $"Lyrics: {Collection} {SongNumber}".TrimEnd(),
+        SongAction.LoadSetlist => $"Load setlist {SetlistName}",
+        SongAction.NextSlide => "Lyrics: next slide",
+        SongAction.PreviousSlide => "Lyrics: previous slide",
+        SongAction.NextSetlistSong => "Lyrics: next song",
+        SongAction.PreviousSetlistSong => "Lyrics: previous song",
+        SongAction.Blank => "Lyrics: blank",
+        SongAction.Unblank => "Lyrics: show",
+        _ => "Lyrics: clear",
+    };
+
+    partial void OnActionChanged(SongAction value) => NotifyDisplay();
+    partial void OnSongTitleChanged(string value) => NotifyDisplay();
+    partial void OnCollectionChanged(string value) => NotifyDisplay();
+    partial void OnSongNumberChanged(string value) => NotifyDisplay();
+    partial void OnSetlistNameChanged(string value) => NotifyDisplay();
 }

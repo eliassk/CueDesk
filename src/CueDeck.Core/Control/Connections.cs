@@ -9,6 +9,7 @@ public sealed class Connections : IAsyncDisposable
 {
     public ObservableCollection<ObsClient> Obs { get; } = [];
     public ObservableCollection<AtemClient> Atem { get; } = [];
+    public ObservableCollection<SongPresentationClient> Songs { get; } = [];
 
     /// <summary>Drops all links and connects to everything the show lists.</summary>
     public async Task ApplyAsync(Show show)
@@ -25,6 +26,39 @@ public sealed class Connections : IAsyncDisposable
             var client = new AtemClient(c.Name, c.Host);
             Atem.Add(client);
             client.Start();
+        }
+        foreach (var c in show.SongConnections)
+        {
+            var client = new SongPresentationClient(c.Name, c.Host, c.Port);
+            Songs.Add(client);
+            client.Start();
+        }
+    }
+
+    public async Task RunAsync(SongCue cue, CancellationToken ct)
+    {
+        var sp = (string.IsNullOrEmpty(cue.Connection) && Songs.Count == 1 ? Songs[0] : Songs.FirstOrDefault(s => s.Name == cue.Connection))
+                 ?? throw new InvalidOperationException($"No SongPresentation connection named \"{cue.Connection}\".");
+        switch (cue.Action)
+        {
+            case SongAction.ShowSong:
+                if (string.IsNullOrEmpty(cue.SongId)) throw new InvalidOperationException("Pick a song first.");
+                await sp.SendAsync("setLive", new() { ["songId"] = cue.SongId, ["slideIndex"] = cue.Slide }, ct);
+                break;
+            case SongAction.GoToNumber:
+                await sp.SendAsync("goNumber", new() { ["collectionKey"] = cue.Collection, ["number"] = cue.SongNumber }, ct);
+                break;
+            case SongAction.NextSlide: await sp.SendAsync("step", new() { ["delta"] = 1 }, ct); break;
+            case SongAction.PreviousSlide: await sp.SendAsync("step", new() { ["delta"] = -1 }, ct); break;
+            case SongAction.NextSetlistSong: await sp.SendAsync("setlistStep", new() { ["delta"] = 1 }, ct); break;
+            case SongAction.PreviousSetlistSong: await sp.SendAsync("setlistStep", new() { ["delta"] = -1 }, ct); break;
+            case SongAction.LoadSetlist:
+                var id = sp.SetlistId(cue.SetlistName) ?? throw new InvalidOperationException($"No setlist named \"{cue.SetlistName}\".");
+                await sp.SendAsync("setlistLoad", new() { ["id"] = id }, ct);
+                break;
+            case SongAction.Blank: await sp.SendAsync("blank", new() { ["value"] = true }, ct); break;
+            case SongAction.Unblank: await sp.SendAsync("blank", new() { ["value"] = false }, ct); break;
+            case SongAction.Clear: await sp.SendAsync("clear", null, ct); break;
         }
     }
 
@@ -85,7 +119,9 @@ public sealed class Connections : IAsyncDisposable
     {
         foreach (var o in Obs) await o.DisposeAsync();
         foreach (var a in Atem) await a.DisposeAsync();
+        foreach (var s in Songs) await s.DisposeAsync();
         Obs.Clear();
         Atem.Clear();
+        Songs.Clear();
     }
 }

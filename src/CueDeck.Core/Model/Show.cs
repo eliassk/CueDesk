@@ -12,6 +12,7 @@ public sealed class Show
     public ObservableCollection<Cue> Cues { get; set; } = [];
     public ObservableCollection<ObsConnectionConfig> ObsConnections { get; set; } = [];
     public ObservableCollection<AtemConnectionConfig> AtemConnections { get; set; } = [];
+    public ObservableCollection<SongConnectionConfig> SongConnections { get; set; } = [];
     public double PanicFadeSeconds { get; set; } = 1.5;
 
     /// <summary>Folder of the show file. Relative media paths resolve against it.</summary>
@@ -78,6 +79,13 @@ public sealed partial class AtemConnectionConfig : ObservableObject
 {
     [ObservableProperty] private string _name = "ATEM";
     [ObservableProperty] private string _host = "192.168.10.240";
+}
+
+public sealed partial class SongConnectionConfig : ObservableObject
+{
+    [ObservableProperty] private string _name = "Lyrics";
+    [ObservableProperty] private string _host = "127.0.0.1";
+    [ObservableProperty] private int _port = 4000;
 }
 
 /// <summary>Known ATEM Television Studio HD sources. Names update from the switcher when connected.</summary>

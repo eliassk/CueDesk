@@ -93,6 +93,7 @@ public sealed class KindBrushConverter : IValueConverter
         "Group" => new SolidColorBrush(Color.Parse("#F2B33D")),
         "OBS" => new SolidColorBrush(Color.Parse("#B4BCCC")),
         "ATEM" => new SolidColorBrush(Color.Parse("#F27B3D")),
+        "Lyrics" => new SolidColorBrush(Color.Parse("#E36FD6")),
         _ => new SolidColorBrush(Color.Parse("#5A6070")),
     };
 
@@ -127,6 +128,7 @@ public static class Lists
     public static ContinueMode[] ContinueModes { get; } = Enum.GetValues<ContinueMode>();
     public static ObsAction[] ObsActions { get; } = Enum.GetValues<ObsAction>();
     public static AtemAction[] AtemActions { get; } = Enum.GetValues<AtemAction>();
+    public static SongAction[] SongActions { get; } = Enum.GetValues<SongAction>();
     public static IReadOnlyList<int> AtemSourceIds => AtemSources.TelevisionStudioHd;
 }
 
@@ -213,4 +215,30 @@ public static class Shared
     public static System.Collections.ObjectModel.ObservableCollection<Cue> Rows { get; set; } = [];
     public static System.Collections.ObjectModel.ObservableCollection<ObsConnectionConfig> ObsConnections { get; } = [];
     public static System.Collections.ObjectModel.ObservableCollection<AtemConnectionConfig> AtemConnections { get; } = [];
+    public static System.Collections.ObjectModel.ObservableCollection<SongConnectionConfig> SongConnections { get; } = [];
+    public static System.Collections.ObjectModel.ObservableCollection<CueDeck.Core.Control.SongInfo> Songs { get; } = [];
+    public static System.Collections.ObjectModel.ObservableCollection<string> Setlists { get; } = [];
+}
+
+public sealed class SongActionLabelConverter : IValueConverter
+{
+    public static readonly SongActionLabelConverter Instance = new();
+
+    public object Convert(object? value, Type targetType, object? parameter, CultureInfo culture) => value switch
+    {
+        SongAction.ShowSong => "Show a song",
+        SongAction.GoToNumber => "Show song by collection and number",
+        SongAction.NextSlide => "Next slide",
+        SongAction.PreviousSlide => "Previous slide",
+        SongAction.NextSetlistSong => "Next song in setlist",
+        SongAction.PreviousSetlistSong => "Previous song in setlist",
+        SongAction.LoadSetlist => "Load a saved setlist",
+        SongAction.Blank => "Blank the displays",
+        SongAction.Unblank => "Show the displays again",
+        SongAction.Clear => "Clear the live song",
+        _ => value?.ToString() ?? "",
+    };
+
+    public object ConvertBack(object? value, Type targetType, object? parameter, CultureInfo culture) =>
+        throw new NotSupportedException();
 }

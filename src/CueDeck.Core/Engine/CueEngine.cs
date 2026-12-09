@@ -169,6 +169,10 @@ public sealed class CueEngine(AudioRouter? audio, Connections connections)
                 await connections.RunAsync(o, ct);
                 break;
 
+            case SongCue sc:
+                await connections.RunAsync(sc, ct);
+                break;
+
             case AtemCue at:
                 connections.Run(at);
                 break;

@@ -47,6 +47,15 @@ public partial class MainWindow : Window
         }
     }
 
+    private void SongPicked(object? sender, SelectionChangedEventArgs e)
+    {
+        if (sender is AutoCompleteBox { DataContext: SongCue cue, SelectedItem: CueDeck.Core.Control.SongInfo song })
+        {
+            cue.SongId = song.Id;
+            cue.SongTitle = song.Title;
+        }
+    }
+
     private void ClearTarget(object? sender, RoutedEventArgs e)
     {
         if ((sender as Control)?.DataContext is TargetedCue t) t.Target = null;

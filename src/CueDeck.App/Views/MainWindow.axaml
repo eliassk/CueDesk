@@ -57,6 +57,7 @@
             <Separator />
             <MenuItem Header="OBS" Command="{Binding AddCueCommand}" CommandParameter="OBS" />
             <MenuItem Header="ATEM switcher" Command="{Binding AddCueCommand}" CommandParameter="ATEM" />
+            <MenuItem Header="SongPresentation lyrics" Command="{Binding AddCueCommand}" CommandParameter="Song" />
             <Separator />
             <MenuItem Header="Renumber all" Command="{Binding RenumberCommand}" />
           </MenuItem>
@@ -93,6 +94,21 @@
               </DataTemplate>
             </ItemsControl.ItemTemplate>
           </ItemsControl>
+          <ItemsControl ItemsSource="{Binding Connections.Songs}">
+            <ItemsControl.ItemsPanel>
+              <ItemsPanelTemplate><StackPanel Orientation="Horizontal" Spacing="8" /></ItemsPanelTemplate>
+            </ItemsControl.ItemsPanel>
+            <ItemsControl.ItemTemplate>
+              <DataTemplate>
+                <Border Background="{StaticResource DeckRaised}" CornerRadius="12" Padding="10,4" ToolTip.Tip="{Binding LastError}">
+                  <StackPanel Orientation="Horizontal" Spacing="7">
+                    <Ellipse Width="7" Height="7" VerticalAlignment="Center" Fill="{Binding Status, Converter={x:Static c:LinkBrushConverter.Instance}}" />
+                    <TextBlock FontSize="12" Text="{Binding Name}" VerticalAlignment="Center" />
+                  </StackPanel>
+                </Border>
+              </DataTemplate>
+            </ItemsControl.ItemTemplate>
+          </ItemsControl>
           <TextBlock Classes="mono" FontSize="17" FontWeight="SemiBold" Text="{Binding Clock}" VerticalAlignment="Center" Margin="10,0,4,0" />
         </StackPanel>
 
@@ -108,6 +124,9 @@
           </Button>
           <Button Classes="tool" Command="{Binding AddCueCommand}" CommandParameter="ATEM" ToolTip.Tip="Add ATEM cue">
             <StackPanel Orientation="Horizontal" Spacing="6"><Ellipse Width="7" Height="7" VerticalAlignment="Center" Fill="#F27B3D" /><TextBlock Text="ATEM" /></StackPanel>
+          </Button>
+          <Button Classes="tool" Command="{Binding AddCueCommand}" CommandParameter="Song" ToolTip.Tip="Add SongPresentation lyrics cue">
+            <StackPanel Orientation="Horizontal" Spacing="6"><Ellipse Width="7" Height="7" VerticalAlignment="Center" Fill="#E36FD6" /><TextBlock Text="Lyrics" /></StackPanel>
           </Button>
           <Button Classes="tool" Command="{Binding AddCueCommand}" CommandParameter="Group" ToolTip.Tip="Add group cue">
             <StackPanel Orientation="Horizontal" Spacing="6"><Ellipse Width="7" Height="7" VerticalAlignment="Center" Fill="#F5B83D" /><TextBlock Text="Group" /></StackPanel>
@@ -425,6 +444,50 @@
                           </StackPanel>
                         </DataTemplate>
 
+                        <DataTemplate DataType="m:SongCue">
+                          <StackPanel>
+                            <TextBlock Classes="section" Text="SongPresentation" />
+                            <TextBlock Classes="label" Text="Connection" />
+                            <ComboBox HorizontalAlignment="Stretch" ItemsSource="{x:Static c:Shared.SongConnections}"
+                                      SelectedValueBinding="{Binding Name}" DisplayMemberBinding="{Binding Name}"
+                                      SelectedValue="{Binding Connection}" />
+                            <TextBlock Classes="label" Text="Action" />
+                            <ComboBox HorizontalAlignment="Stretch" ItemsSource="{x:Static c:Lists.SongActions}" SelectedItem="{Binding Action}">
+                              <ComboBox.ItemTemplate>
+                                <DataTemplate>
+                                  <TextBlock Text="{Binding Converter={x:Static c:SongActionLabelConverter.Instance}}" />
+                                </DataTemplate>
+                              </ComboBox.ItemTemplate>
+                            </ComboBox>
+
+                            <StackPanel IsVisible="{Binding Action, Converter={x:Static ObjectConverters.Equal}, ConverterParameter={x:Static m:SongAction.ShowSong}}">
+                              <TextBlock Classes="label" Text="Song" />
+                              <AutoCompleteBox Text="{Binding SongTitle}" ItemsSource="{x:Static c:Shared.Songs}"
+                                               FilterMode="ContainsOrdinal" MinimumPrefixLength="1" MaxDropDownHeight="320"
+                                               Watermark="Type a title or number" SelectionChanged="SongPicked" />
+                              <TextBlock Classes="muted" FontSize="12" Margin="0,6,0,0" Text="{Binding SongId, StringFormat='Song id {0}'}" />
+                              <TextBlock Classes="label" Text="Start at slide (0 = first)" />
+                              <TextBox Text="{Binding Slide}" />
+                            </StackPanel>
+
+                            <Grid ColumnDefinitions="*,10,100" IsVisible="{Binding Action, Converter={x:Static ObjectConverters.Equal}, ConverterParameter={x:Static m:SongAction.GoToNumber}}">
+                              <StackPanel>
+                                <TextBlock Classes="label" Text="Collection" />
+                                <TextBox Text="{Binding Collection}" Watermark="Collection key" />
+                              </StackPanel>
+                              <StackPanel Grid.Column="2">
+                                <TextBlock Classes="label" Text="Number" />
+                                <TextBox Text="{Binding SongNumber}" />
+                              </StackPanel>
+                            </Grid>
+
+                            <StackPanel IsVisible="{Binding Action, Converter={x:Static ObjectConverters.Equal}, ConverterParameter={x:Static m:SongAction.LoadSetlist}}">
+                              <TextBlock Classes="label" Text="Setlist" />
+                              <AutoCompleteBox Text="{Binding SetlistName}" ItemsSource="{x:Static c:Shared.Setlists}" FilterMode="ContainsOrdinal" MinimumPrefixLength="0" />
+                            </StackPanel>
+                          </StackPanel>
+                        </DataTemplate>
+
                       </ContentControl.DataTemplates>
                     </ContentControl>
 
@@ -481,6 +544,29 @@
                     </ItemsControl.ItemTemplate>
                   </ItemsControl>
                   <Button Margin="0,6,0,0" Content="＋  Add ATEM" Command="{Binding AddAtemConnectionCommand}" />
+
+                  <TextBlock Classes="section" Text="SongPresentation" />
+                  <TextBlock Classes="muted" FontSize="12" Margin="0,4,0,6" Text="Lyrics app on the operator laptop, default port 4000." />
+                  <ItemsControl ItemsSource="{Binding Show.SongConnections}">
+                    <ItemsControl.ItemTemplate>
+                      <DataTemplate DataType="m:SongConnectionConfig">
+                        <Border Background="{StaticResource DeckRaised}" CornerRadius="10" Padding="12" Margin="0,5">
+                          <StackPanel Spacing="8">
+                            <Grid ColumnDefinitions="*,8,Auto">
+                              <TextBox Text="{Binding Name}" Watermark="Name" FontWeight="SemiBold" />
+                              <Button Grid.Column="2" Classes="mini" Content="Remove"
+                                      Command="{Binding $parent[Window].DataContext.RemoveConnectionCommand}" CommandParameter="{Binding}" />
+                            </Grid>
+                            <Grid ColumnDefinitions="*,8,76">
+                              <TextBox Text="{Binding Host}" Watermark="Host or name.local" />
+                              <TextBox Grid.Column="2" Text="{Binding Port}" Watermark="Port" />
+                            </Grid>
+                          </StackPanel>
+                        </Border>
+                      </DataTemplate>
+                    </ItemsControl.ItemTemplate>
+                  </ItemsControl>
+                  <Button Margin="0,6,0,0" Content="＋  Add SongPresentation" Command="{Binding AddSongConnectionCommand}" />
 
                   <Button Classes="accent" Margin="0,24,0,0" Height="38" HorizontalAlignment="Stretch" Content="Apply and connect" Command="{Binding ReconnectCommand}" />
                   <TextBlock Classes="muted" FontSize="12" TextWrapping="Wrap" Margin="0,8,0,0"

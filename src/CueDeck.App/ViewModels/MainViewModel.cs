@@ -144,6 +144,7 @@ public sealed partial class MainViewModel : ObservableObject
             "Group" => new GroupCue(),
             "OBS" => new ObsCue { Connection = Show.ObsConnections.FirstOrDefault()?.Name ?? "" },
             "ATEM" => new AtemCue { Connection = Show.AtemConnections.FirstOrDefault()?.Name ?? "" },
+            "Song" => new SongCue { Connection = Show.SongConnections.FirstOrDefault()?.Name ?? "" },
             _ => new MemoCue(),
         };
 
@@ -250,8 +251,16 @@ public sealed partial class MainViewModel : ObservableObject
     }
 
     [RelayCommand]
+    private void AddSongConnection()
+    {
+        Show.SongConnections.Add(new SongConnectionConfig { Name = Show.SongConnections.Count == 0 ? "Lyrics" : $"Lyrics {Show.SongConnections.Count + 1}" });
+        IsDirty = true;
+    }
+
+    [RelayCommand]
     private void RemoveConnection(object? config)
     {
+        if (config is SongConnectionConfig sc) Show.SongConnections.Remove(sc);
         if (config is ObsConnectionConfig o) Show.ObsConnections.Remove(o);
         if (config is AtemConnectionConfig a) Show.AtemConnections.Remove(a);
         IsDirty = true;
@@ -261,9 +270,19 @@ public sealed partial class MainViewModel : ObservableObject
     private async Task Reconnect()
     {
         foreach (var o in Connections.Obs) o.PropertyChanged -= OnObsChanged;
+        foreach (var sp in Connections.Songs) sp.PropertyChanged -= OnSongsChanged;
         await Connections.ApplyAsync(Show);
         foreach (var o in Connections.Obs) o.PropertyChanged += OnObsChanged;
+        foreach (var sp in Connections.Songs) sp.PropertyChanged += OnSongsChanged;
         StatusText = "Connecting to OBS and ATEM…";
+    }
+
+    private void OnSongsChanged(object? sender, System.ComponentModel.PropertyChangedEventArgs e)
+    {
+        if (e.PropertyName is nameof(SongPresentationClient.Songs))
+            Sync(Converters.Shared.Songs, Connections.Songs.SelectMany(c => c.Songs));
+        if (e.PropertyName is nameof(SongPresentationClient.SetlistNames))
+            Sync(Converters.Shared.Setlists, Connections.Songs.SelectMany(c => c.SetlistNames).Distinct());
     }
 
     private void OnObsChanged(object? sender, System.ComponentModel.PropertyChangedEventArgs e)
@@ -365,6 +384,8 @@ public sealed partial class MainViewModel : ObservableObject
         show.ObsConnections = Converters.Shared.ObsConnections;
         Sync(Converters.Shared.AtemConnections, show.AtemConnections);
         show.AtemConnections = Converters.Shared.AtemConnections;
+        Sync(Converters.Shared.SongConnections, show.SongConnections);
+        show.SongConnections = Converters.Shared.SongConnections;
         Show = show;
         ShowPath = path;
         Engine.Show = show;
