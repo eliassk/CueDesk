@@ -159,4 +159,37 @@ public class EngineTests
             Assert.DoesNotContain(key, json);
         Assert.Contains("\"targetId\"", json);
     }
+
+    [Fact]
+    public void Duplicate_copies_after_original_with_free_number()
+    {
+        var a = new AudioCue { Name = "Sting", FilePath = "s.wav", VolumeDb = -4 };
+        var (_, show) = Make(a, new MemoCue());
+
+        var copy = Assert.IsType<AudioCue>(CueCloner.Duplicate(show, a));
+        var again = CueCloner.Duplicate(show, a);
+
+        Assert.Equal(new[] { "1", "1b", "1a", "2" }, show.Cues.Select(c => c.Number));
+        Assert.NotEqual(a.Id, copy.Id);
+        Assert.Equal(-4, copy.VolumeDb);
+        Assert.Equal("1b", again.Number);
+    }
+
+    [Fact]
+    public void Duplicate_group_remaps_inner_targets_only()
+    {
+        var outside = new AudioCue { Name = "Bed" };
+        var inner = new AudioCue { Name = "Inner" };
+        var g = new GroupCue { Children = { inner, new FadeCue { Target = inner }, new StopCue { Target = outside } } };
+        var (_, show) = Make(outside, g);
+
+        var copy = Assert.IsType<GroupCue>(CueCloner.Duplicate(show, g));
+
+        Assert.Equal("2a", copy.Number);
+        Assert.Equal(new[] { "2a.1", "2a.2", "2a.3" }, copy.Children.Select(c => c.Number));
+        Assert.Same(copy.Children[0], ((FadeCue)copy.Children[1]).Target);
+        Assert.Same(outside, ((StopCue)copy.Children[2]).Target);
+        Assert.Same(inner, ((FadeCue)g.Children[1]).Target);
+        Assert.Equal(show.AllCues().Count(), show.AllCues().Select(c => c.Id).Distinct().Count());
+    }
 }

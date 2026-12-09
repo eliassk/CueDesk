@@ -265,3 +265,15 @@ public sealed class LightActionLabelConverter : IValueConverter
     public object ConvertBack(object? value, Type targetType, object? parameter, CultureInfo culture) =>
         throw new NotSupportedException();
 }
+
+/// <summary>Row button glyph: play when idle, stop while the cue runs.</summary>
+public sealed class PlayGlyphConverter : IValueConverter
+{
+    public static readonly PlayGlyphConverter Instance = new();
+
+    public object Convert(object? value, Type targetType, object? parameter, CultureInfo culture) =>
+        value is CueState.Running or CueState.PreWait ? "■" : "▶";
+
+    public object ConvertBack(object? value, Type targetType, object? parameter, CultureInfo culture) =>
+        throw new NotSupportedException();
+}

@@ -301,6 +301,37 @@ public sealed partial class MainViewModel : ObservableObject
     }
 
     [RelayCommand]
+    private void DuplicateCue()
+    {
+        if (SelectedCue is not { } cue) return;
+        var copy = CueCloner.Duplicate(Show, cue);
+        RebuildRows();
+        IsDirty = true;
+        SelectedCue = copy;
+        StatusText = $"Duplicated {cue.Number} as {copy.Number}";
+    }
+
+    /// <summary>Fires one cue now, from its row button, without moving standby.</summary>
+    [RelayCommand]
+    private void PlayCue(Cue? cue)
+    {
+        if (cue is null) return;
+        if (IsPlanning)
+        {
+            StatusText = "Planning mode: GO is off";
+            return;
+        }
+        if (cue.State is CueState.Running or CueState.PreWait)
+        {
+            Engine.Stop(cue, 0.3);
+            StatusText = $"Stopped {cue.Number} {cue.DisplayName}";
+            return;
+        }
+        Engine.Go(cue);
+        StatusText = $"Played {cue.Number} {cue.DisplayName}";
+    }
+
+    [RelayCommand]
     private void MoveIntoGroupAbove()
     {
         if (SelectedCue is not { } cue || Show.ContainerOf(cue) is not { } list) return;

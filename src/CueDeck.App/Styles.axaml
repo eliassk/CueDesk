@@ -135,6 +135,27 @@
     <Setter Property="Foreground" Value="{StaticResource DeckDanger}" />
   </Style>
 
+  <!-- Per-row play button -->
+  <Style Selector="Button.play">
+    <Setter Property="Width" Value="30" />
+    <Setter Property="Height" Value="30" />
+    <Setter Property="Padding" Value="0" />
+    <Setter Property="CornerRadius" Value="15" />
+    <Setter Property="Background" Value="Transparent" />
+    <Setter Property="BorderThickness" Value="1" />
+    <Setter Property="BorderBrush" Value="{StaticResource DeckLine}" />
+    <Setter Property="Foreground" Value="{StaticResource DeckMuted}" />
+    <Setter Property="FontSize" Value="11" />
+    <Setter Property="HorizontalContentAlignment" Value="Center" />
+    <Setter Property="VerticalContentAlignment" Value="Center" />
+    <Setter Property="Focusable" Value="False" />
+  </Style>
+  <Style Selector="Button.play:pointerover /template/ ContentPresenter">
+    <Setter Property="Background" Value="{StaticResource DeckGo}" />
+    <Setter Property="BorderBrush" Value="{StaticResource DeckGo}" />
+    <Setter Property="Foreground" Value="White" />
+  </Style>
+
   <!-- Cue list rows -->
   <Style Selector="ListBox.cues > ListBoxItem">
     <Setter Property="Padding" Value="0" />

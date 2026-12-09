@@ -1,4 +1,4 @@
-<Window xmlns="https://github.com/avaloniaui"
+<Window Icon="avares://CueDeck/Assets/cuedeck.ico" xmlns="https://github.com/avaloniaui"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         xmlns:vm="using:CueDeck.App.ViewModels"
         xmlns:m="using:CueDeck.Core.Model"
@@ -63,6 +63,7 @@
             <MenuItem Header="SongPresentation lyrics" Command="{Binding AddCueCommand}" CommandParameter="Song" />
             <MenuItem Header="QuickQ lighting" Command="{Binding AddCueCommand}" CommandParameter="Light" />
             <Separator />
+            <MenuItem Header="Duplicate" Command="{Binding DuplicateCueCommand}" InputGesture="Ctrl+D" />
             <MenuItem Header="Renumber all" Command="{Binding RenumberCommand}" />
           </MenuItem>
         </Menu>
@@ -143,6 +144,7 @@
           <Rectangle Width="1" Fill="{StaticResource DeckLine}" Margin="8,6" />
           <Button Classes="tool" Content="↑" ToolTip.Tip="Move up" Command="{Binding MoveUpCommand}" />
           <Button Classes="tool" Content="↓" ToolTip.Tip="Move down" Command="{Binding MoveDownCommand}" />
+          <Button Classes="tool" Content="Duplicate" ToolTip.Tip="Duplicate cue (Ctrl+D)" Command="{Binding DuplicateCueCommand}" />
           <Button Classes="tool" Content="Delete" ToolTip.Tip="Delete cue (Del)" Command="{Binding DeleteCueCommand}" />
         </StackPanel>
       </DockPanel>
@@ -202,7 +204,7 @@
       <Border Grid.Column="0" Classes="card" ClipToBounds="True">
         <Grid RowDefinitions="Auto,*">
           <Border Grid.Row="0" BorderBrush="{StaticResource DeckLine}" BorderThickness="0,0,0,1" Padding="6,12,6,10">
-            <Grid ColumnDefinitions="4,70,*,96,76,110,76,104">
+            <Grid ColumnDefinitions="4,70,*,96,76,110,76,104,44">
               <TextBlock Grid.Column="1" Classes="header" Text="#" Margin="14,0" />
               <TextBlock Grid.Column="2" Classes="header" Text="CUE" />
               <TextBlock Grid.Column="3" Classes="header" Text="TYPE" />
@@ -217,6 +219,8 @@
                    ItemsSource="{Binding Rows}" SelectedItem="{Binding SelectedCue}">
             <ListBox.ContextMenu>
               <ContextMenu>
+                <MenuItem Header="Duplicate" Command="{Binding DuplicateCueCommand}" InputGesture="Ctrl+D" />
+                <Separator />
                 <MenuItem Header="Move into group above" Command="{Binding MoveIntoGroupAboveCommand}" />
                 <MenuItem Header="Move out of group" Command="{Binding MoveOutOfGroupCommand}" />
                 <Separator />
@@ -233,14 +237,18 @@
                   <ProgressBar Minimum="0" Maximum="1" Value="{Binding Progress}" Height="48" MinHeight="48" CornerRadius="8"
                                Background="Transparent" Foreground="#264C9AFF" VerticalAlignment="Stretch"
                                IsVisible="{Binding State, Converter={x:Static ObjectConverters.Equal}, ConverterParameter={x:Static m:CueState.Running}}" />
-                  <Grid ColumnDefinitions="4,70,*,96,76,110,76,104">
+                  <Grid ColumnDefinitions="4,70,*,96,76,110,76,104,44">
                     <Border Grid.Column="0" CornerRadius="2" Margin="0,8" Background="{Binding State, Converter={x:Static c:StateBrushConverter.Instance}}" />
                     <Border Grid.Column="0" CornerRadius="2" Margin="0,8" Background="{StaticResource DeckStandby}" IsVisible="{Binding IsStandby}" />
                     <TextBlock Grid.Column="1" Classes="mono" Margin="14,0" VerticalAlignment="Center" FontSize="14" FontWeight="SemiBold" Text="{Binding Number}" />
                     <StackPanel Grid.Column="2" Orientation="Horizontal" VerticalAlignment="Center" Spacing="8"
                                 Margin="{Binding Depth, Converter={x:Static c:DepthIndentConverter.Instance}}">
                       <TextBlock Text="└" Classes="muted" IsVisible="{Binding Depth}" VerticalAlignment="Center" />
-                      <TextBlock Text="{Binding DisplayName}" FontSize="15" FontWeight="Medium" TextTrimming="CharacterEllipsis" VerticalAlignment="Center" />
+                      <StackPanel VerticalAlignment="Center">
+                        <TextBlock Text="{Binding DisplayName}" FontSize="15" FontWeight="Medium" TextTrimming="CharacterEllipsis" />
+                        <TextBlock Text="{Binding Notes}" Classes="muted" FontSize="11.5" FontStyle="Italic" TextTrimming="CharacterEllipsis" MaxWidth="460"
+                                   IsVisible="{Binding Notes, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" ToolTip.Tip="{Binding Notes}" />
+                      </StackPanel>
                       <Border Background="#33E0463F" CornerRadius="4" Padding="6,1" VerticalAlignment="Center" ToolTip.Tip="{Binding Error}"
                               IsVisible="{Binding Error, Converter={x:Static ObjectConverters.IsNotNull}}">
                         <TextBlock Text="failed" FontSize="11" Foreground="#F05A52" />
@@ -255,6 +263,10 @@
                                Text="{Binding PostWait, Converter={x:Static c:TimeConverter.Instance}, ConverterParameter=blank}" />
                     <TextBlock Grid.Column="7" Classes="muted" FontSize="12" Margin="18,0,0,0" VerticalAlignment="Center"
                                Text="{Binding Continue, Converter={x:Static c:ContinueGlyphConverter.Instance}}" />
+                    <Button Grid.Column="8" Classes="play" VerticalAlignment="Center" HorizontalAlignment="Center"
+                            Command="{Binding $parent[Window].DataContext.PlayCueCommand}" CommandParameter="{Binding}"
+                            Content="{Binding State, Converter={x:Static c:PlayGlyphConverter.Instance}}"
+                            ToolTip.Tip="Play this cue now (standby stays where it is)" />
                   </Grid>
                 </Grid>
               </DataTemplate>

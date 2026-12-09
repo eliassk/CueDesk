@@ -33,9 +33,11 @@ dotnet publish src/CueDeck.App -c Release -r win-x64 --self-contained -p:Publish
 | Panic button | Fade everything out over the show's panic time, then stop |
 | ↑ / ↓ | Move standby |
 | Delete | Delete the selected cue |
+| Ctrl+D | Duplicate the selected cue (a group with everything inside); the copy gets the next free number, e.g. 5a |
+| ▶ on a row | Play that cue now without moving standby; ■ stops it |
 | Ctrl+S / Ctrl+O / Ctrl+N | Save / open / new show |
 
-The standby cue is the selected cue. Click any cue to put it on standby.
+The standby cue is the selected cue. Click any cue to put it on standby. Drag cues to reorder them, or drop one on the middle of a group to put it inside. A cue's notes show under its name in the list.
 
 ## Cues
 

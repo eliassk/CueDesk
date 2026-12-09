@@ -105,6 +105,15 @@ public sealed class CueDeckTools(MainViewModel vm)
         return Describe(updated).ToJsonString(Pretty);
     });
 
+    [McpServerTool(Name = "duplicate_cue"), Description("Copies a cue (a group with everything inside it) to just after the original and returns the copy. The copy gets the next free number, e.g. 5a.")]
+    public Task<string> DuplicateCue([Description("Number of the cue to copy.")] string number) => OnUi(() =>
+    {
+        var cue = Find(number) ?? throw new ArgumentException($"No cue numbered {number}.");
+        var copy = CueCloner.Duplicate(vm.Show, cue);
+        vm.StructureChanged();
+        return Describe(copy).ToJsonString(Pretty);
+    });
+
     [McpServerTool(Name = "delete_cue"), Description("Deletes a cue (and everything inside it, for a group).")]
     public Task<string> DeleteCue([Description("Number of the cue to delete.")] string number) => OnUi(() =>
     {

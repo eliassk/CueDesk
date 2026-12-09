@@ -134,6 +134,7 @@ public partial class MainWindow : Window
                 case Key.S: Vm.SaveShowCommand.Execute(null); e.Handled = true; break;
                 case Key.O: Vm.OpenShowCommand.Execute(null); e.Handled = true; break;
                 case Key.N: Vm.NewShowCommand.Execute(null); e.Handled = true; break;
+                case Key.D when !typing: Vm.DuplicateCueCommand.Execute(null); e.Handled = true; break;
             }
         }
         else if (e.Key == Key.Delete && !typing)
