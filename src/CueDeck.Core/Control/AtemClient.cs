@@ -51,6 +51,10 @@ public sealed partial class AtemClient : ObservableObject, IAsyncDisposable
     public void Cut(int me = 0) => SendCommand("DCut", [(byte)me, 0, 0, 0]);
     public void Auto(int me = 0) => SendCommand("DAut", [(byte)me, 0, 0, 0]);
 
+    /// <summary>Routes a source to an AUX output. <paramref name="aux"/> counts from 0.</summary>
+    public void SetAux(int aux, int source) =>
+        SendCommand("CAuS", [1, (byte)aux, (byte)(source >> 8), (byte)source]);
+
     private static byte[] SourceData(int source, int me)
     {
         var d = new byte[4];

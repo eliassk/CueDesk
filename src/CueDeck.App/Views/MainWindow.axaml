@@ -442,8 +442,19 @@
                         </DataTemplate>
 
                         <DataTemplate DataType="m:GroupCue">
-                          <TextBlock Classes="muted" TextWrapping="Wrap" Margin="0,20,0,0"
-                                     Text="GO fires every cue in this group at once. Select the group and add cues to put them inside it." />
+                          <StackPanel>
+                            <TextBlock Classes="section" Text="Group" />
+                            <TextBlock Classes="label" Text="Mode" />
+                            <ComboBox HorizontalAlignment="Stretch" ItemsSource="{x:Static c:Lists.GroupModes}" SelectedItem="{Binding Mode}">
+                              <ComboBox.ItemTemplate>
+                                <DataTemplate>
+                                  <TextBlock Text="{Binding Converter={x:Static c:GroupModeLabelConverter.Instance}}" />
+                                </DataTemplate>
+                              </ComboBox.ItemTemplate>
+                            </ComboBox>
+                            <TextBlock Classes="muted" TextWrapping="Wrap" Margin="0,10,0,0"
+                                       Text="Play all: GO fires every cue inside at once. Step through: GO enters the group and plays the first cue; each next GO plays the next one. Drop cues on the group, or select it and add cues, to put them inside." />
+                          </StackPanel>
                         </DataTemplate>
 
                         <DataTemplate DataType="m:MemoCue">
@@ -485,8 +496,12 @@
                                 </DataTemplate>
                               </ComboBox.ItemTemplate>
                             </ComboBox>
+                            <StackPanel IsVisible="{Binding Action, Converter={x:Static ObjectConverters.Equal}, ConverterParameter={x:Static m:AtemAction.SetAux}}">
+                              <TextBlock Classes="label" Text="AUX output" />
+                              <NumericUpDown Value="{Binding Aux}" Minimum="1" Maximum="24" Increment="1" FormatString="0" />
+                            </StackPanel>
                             <TextBlock Classes="muted" FontSize="12" Margin="0,10,0,0" TextWrapping="Wrap"
-                                       Text="Cut to program switches straight away. Set preview, then Auto, runs the switcher's transition." />
+                                       Text="Cut to program switches straight away. Set preview, then Auto, runs the switcher's transition. Set AUX routes the source to an AUX output (Television Studio HD has one)." />
                           </StackPanel>
                         </DataTemplate>
 
@@ -510,9 +525,23 @@
                                 <TextBlock Classes="label" Text="Playback" />
                                 <TextBox Text="{Binding Playback}" />
                               </StackPanel>
-                              <StackPanel Grid.Column="2" IsVisible="{Binding Action, Converter={x:Static ObjectConverters.Equal}, ConverterParameter={x:Static m:LightAction.SetLevel}}">
+                              <StackPanel Grid.Column="2" IsVisible="{Binding Action, Converter={x:Static c:LightFieldConverter.Level}}">
                                 <TextBlock Classes="label" Text="Level (%)" />
                                 <TextBox Text="{Binding Level}" />
+                              </StackPanel>
+                              <StackPanel Grid.Column="2" IsVisible="{Binding Action, Converter={x:Static ObjectConverters.Equal}, ConverterParameter={x:Static m:LightAction.JumpToCue}}">
+                                <TextBlock Classes="label" Text="Cue on playback" />
+                                <TextBox Text="{Binding CueNumber}" />
+                              </StackPanel>
+                            </Grid>
+                            <Grid ColumnDefinitions="*,10,*" IsVisible="{Binding Action, Converter={x:Static ObjectConverters.Equal}, ConverterParameter={x:Static m:LightAction.FadeLevel}}">
+                              <StackPanel>
+                                <TextBlock Classes="label" Text="Fade time (s)" />
+                                <TextBox Text="{Binding FadeTime}" />
+                              </StackPanel>
+                              <StackPanel Grid.Column="2">
+                                <TextBlock Classes="label" Text="From (%), empty = current" />
+                                <TextBox Text="{Binding FadeFrom, TargetNullValue=''}" />
                               </StackPanel>
                             </Grid>
                             <TextBlock Classes="muted" FontSize="12" Margin="0,10,0,0" TextWrapping="Wrap"

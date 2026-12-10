@@ -17,6 +17,10 @@ public sealed partial class QuickQClient : ObservableObject, IDisposable
     private const int OscPort = 8000;
     private const int RemotePort = 6553;
 
+    /// <summary>Test hook. MUST stay null in the app.</summary>
+    internal int? RemotePortOverride { get; init; }
+    private int RemoteTarget => RemotePortOverride ?? RemotePort;
+
     private readonly UdpClient _udp = new();
 
     public QuickQClient(string name, string host, LightProtocol protocol)
@@ -35,9 +39,25 @@ public sealed partial class QuickQClient : ObservableObject, IDisposable
     [ObservableProperty] private LinkStatus _status;
     [ObservableProperty] private string? _lastError;
 
+    // Last level CueDeck sent per playback, in percent. A fade with no start level starts here.
+    private readonly Dictionary<int, double> _levels = new();
+
+    /// <summary>Frames per second for software fades.</summary>
+    internal const int FadeRate = 30;
+
     public async Task RunAsync(LightCue cue, CancellationToken ct)
     {
         var pb = cue.Playback;
+        switch (cue.Action)
+        {
+            case LightAction.SetLevel:
+                await SendLevelAsync(pb, cue.Level, ct);
+                return;
+            case LightAction.FadeLevel:
+                await FadeAsync(pb, cue.FadeFrom ?? _levels.GetValueOrDefault(pb), cue.Level, cue.FadeTime, ct);
+                return;
+        }
+
         if (Protocol == LightProtocol.Osc)
         {
             var packet = cue.Action switch
@@ -46,10 +66,14 @@ public sealed partial class QuickQClient : ObservableObject, IDisposable
                 LightAction.Activate => Osc($"/pb/{pb}", 1f),
                 LightAction.Release => Osc($"/pb/{pb}/release"),
                 LightAction.Pause => Osc($"/pb/{pb}/pause"),
-                LightAction.SetLevel => Osc($"/pb/{pb}", (float)Math.Clamp(cue.Level / 100.0, 0, 1)),
+                LightAction.FlashOn => Osc($"/pb/{pb}/flash", 1f),
+                LightAction.FlashOff => Osc($"/pb/{pb}/flash", 0f),
+                LightAction.JumpToCue => Osc($"/pb/{pb}/{CueNumberText(cue.CueNumber)}"),
                 LightAction.Back => throw new NotSupportedException("Back works only with Ethernet Remote Control."),
                 _ => throw new ArgumentOutOfRangeException(nameof(cue)),
             };
+            if (cue.Action == LightAction.Activate) _levels[pb] = 100;
+            if (cue.Action == LightAction.Release) _levels[pb] = 0;
             await _udp.SendAsync(packet, Host, OscPort, ct);
         }
         else
@@ -60,11 +84,45 @@ public sealed partial class QuickQClient : ObservableObject, IDisposable
                 LightAction.Activate => $"{pb}A",
                 LightAction.Release => $"{pb}R",
                 LightAction.Back => $"{pb}S",
-                LightAction.SetLevel => string.Create(CultureInfo.InvariantCulture, $"{pb},{Math.Clamp(cue.Level, 0, 100):0}L"),
-                LightAction.Pause => throw new NotSupportedException("Pause works only with OSC."),
+                LightAction.JumpToCue => $"{pb},{CueNumberText(cue.CueNumber)}J",
+                LightAction.Pause or LightAction.FlashOn or LightAction.FlashOff =>
+                    throw new NotSupportedException($"{cue.Action} works only with OSC."),
                 _ => throw new ArgumentOutOfRangeException(nameof(cue)),
             };
-            await _udp.SendAsync(Encoding.ASCII.GetBytes(cmd), Host, RemotePort, ct);
+            await _udp.SendAsync(Encoding.ASCII.GetBytes(cmd), Host, RemoteTarget, ct);
+        }
+    }
+
+    private static string CueNumberText(string n) =>
+        double.TryParse(n.Replace(',', '.'), NumberStyles.Float, CultureInfo.InvariantCulture, out var v) && v > 0
+            ? v.ToString("0.###", CultureInfo.InvariantCulture)
+            : throw new InvalidOperationException($"\"{n}\" is not a cue number.");
+
+    private async Task SendLevelAsync(int pb, double percent, CancellationToken ct)
+    {
+        percent = Math.Clamp(percent, 0, 100);
+        _levels[pb] = percent;
+        if (Protocol == LightProtocol.Osc)
+            await _udp.SendAsync(Osc($"/pb/{pb}", (float)(percent / 100)), Host, OscPort, ct);
+        else
+            await _udp.SendAsync(Encoding.ASCII.GetBytes(string.Create(CultureInfo.InvariantCulture, $"{pb},{percent:0}L")), Host, RemoteTarget, ct);
+    }
+
+    /// <summary>
+    /// Moves the playback fader from one level to another in steps. The console has no fade-time
+    /// command, so CueDeck sends the levels itself. A stop leaves the fader where it got to.
+    /// </summary>
+    private async Task FadeAsync(int pb, double from, double to, double seconds, CancellationToken ct)
+    {
+        var steps = Math.Max(1, (int)Math.Round(seconds * FadeRate));
+        var start = DateTime.UtcNow;
+        for (var i = 1; i <= steps; i++)
+        {
+            await SendLevelAsync(pb, from + (to - from) * i / steps, ct);
+            if (i == steps) break;
+            var due = start + TimeSpan.FromSeconds(seconds * i / steps);
+            var wait = due - DateTime.UtcNow;
+            if (wait > TimeSpan.Zero) await Task.Delay(wait, ct);
         }
     }
 

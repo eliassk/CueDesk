@@ -102,3 +102,10 @@ The cue engine and file format have unit tests (`dotnet test`). The ATEM client 
 - `src/CueDeck.Core`: cue model, engine, audio, OBS and ATEM clients, show files. No UI.
 - `src/CueDeck.App`: Avalonia desktop app.
 - `tests/CueDeck.Core.Tests`: engine timing and file round-trip tests.
+
+### Newer options
+
+- **Group mode.** *Play all at once* fires every cue in the group together. *Step through* makes GO enter the group: it plays the first cue, and each next GO plays the next one, then standby leaves the group.
+- **ATEM AUX.** The *Set AUX* action routes a source to an AUX output (the Television Studio HD has one, AUX 1).
+- **Light fades.** *Fade playback level* moves a QuickQ playback fader from its current level (or a set start level) to a target over a fade time. The console has no fade-time command, so CueDeck sends the level 30 times a second. Stop or Panic leaves the fader where it got to. Also new: *Flash on/off* (OSC) and *Jump to cue* on a playback.
+- **Connections are kept on this computer.** A new show, or a show file without connections, gets the connections you used last. Show files still carry their own, so packages moved to the cue PC keep theirs.

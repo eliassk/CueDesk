@@ -186,6 +186,7 @@ public sealed partial class MainViewModel : ObservableObject
         // Space calls Execute directly, so the planning check MUST live here too.
         if (IsPlanning || SelectedCue is not { } cue) return;
         var next = Engine.NextAfterGo(cue, Rows);
+        cue = CueEngine.EntryCue(cue);
         Engine.Go(cue);
         SelectedCue = next;
         StatusText = $"GO {cue.Number} {cue.DisplayName}";
@@ -416,6 +417,7 @@ public sealed partial class MainViewModel : ObservableObject
     {
         Show.ObsConnections.Add(new ObsConnectionConfig { Name = $"OBS {Show.ObsConnections.Count + 1}" });
         IsDirty = true;
+        ConnectionStore.Save(Show);
     }
 
     [RelayCommand]
@@ -423,6 +425,7 @@ public sealed partial class MainViewModel : ObservableObject
     {
         Show.AtemConnections.Add(new AtemConnectionConfig { Name = Show.AtemConnections.Count == 0 ? "ATEM" : $"ATEM {Show.AtemConnections.Count + 1}" });
         IsDirty = true;
+        ConnectionStore.Save(Show);
     }
 
     [RelayCommand]
@@ -430,6 +433,7 @@ public sealed partial class MainViewModel : ObservableObject
     {
         Show.LightConnections.Add(new LightConnectionConfig { Name = Show.LightConnections.Count == 0 ? "QuickQ" : $"QuickQ {Show.LightConnections.Count + 1}" });
         IsDirty = true;
+        ConnectionStore.Save(Show);
     }
 
     [RelayCommand]
@@ -437,6 +441,7 @@ public sealed partial class MainViewModel : ObservableObject
     {
         Show.SongConnections.Add(new SongConnectionConfig { Name = Show.SongConnections.Count == 0 ? "Lyrics" : $"Lyrics {Show.SongConnections.Count + 1}" });
         IsDirty = true;
+        ConnectionStore.Save(Show);
     }
 
     [RelayCommand]
@@ -447,6 +452,7 @@ public sealed partial class MainViewModel : ObservableObject
         if (config is ObsConnectionConfig o) Show.ObsConnections.Remove(o);
         if (config is AtemConnectionConfig a) Show.AtemConnections.Remove(a);
         IsDirty = true;
+        ConnectionStore.Save(Show);
     }
 
     [RelayCommand]
@@ -567,6 +573,9 @@ public sealed partial class MainViewModel : ObservableObject
 
     private void LoadShow(Show show, string? path)
     {
+        // Keep this computer's connections when switching shows; a show with its own wins.
+        if (ConnectionStore.HasAny(Show)) ConnectionStore.Save(Show);
+        ConnectionStore.FillIfEmpty(show);
         // Share one collection instance with the pickers for the whole session.
         Sync(Converters.Shared.ObsConnections, show.ObsConnections);
         show.ObsConnections = Converters.Shared.ObsConnections;
@@ -601,6 +610,7 @@ public sealed partial class MainViewModel : ObservableObject
 
     public void Shutdown()
     {
+        ConnectionStore.Save(Show);
         _timer.Stop();
         Engine.StopAll();
         _ = Connections.DisposeAsync().AsTask();

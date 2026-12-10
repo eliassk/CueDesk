@@ -192,4 +192,54 @@ public class EngineTests
         Assert.Same(inner, ((FadeCue)g.Children[1]).Target);
         Assert.Equal(show.AllCues().Count(), show.AllCues().Select(c => c.Id).Distinct().Count());
     }
+
+    [Fact]
+    public void Step_through_group_enters_and_steps()
+    {
+        var a = new MemoCue(); var b = new MemoCue();
+        var g = new GroupCue { Mode = GroupMode.StepThrough, Children = { a, b } };
+        var after = new MemoCue();
+        var (engine, show) = Make(g, after);
+        var rows = show.AllCues().ToList();
+
+        Assert.Same(a, CueEngine.EntryCue(g));
+        Assert.Same(b, engine.NextAfterGo(g, rows));
+        Assert.Same(after, engine.NextAfterGo(b, rows));
+        g.Mode = GroupMode.PlayAll;
+        Assert.Same(g, CueEngine.EntryCue(g));
+        Assert.Same(after, engine.NextAfterGo(g, rows));
+    }
+
+    [Fact]
+    public async Task Light_fade_sends_rising_levels_and_ends_on_target()
+    {
+        using var rx = new System.Net.Sockets.UdpClient(new System.Net.IPEndPoint(System.Net.IPAddress.Loopback, 0));
+        var port = ((System.Net.IPEndPoint)rx.Client.LocalEndPoint!).Port;
+        using var q = new CueDeck.Core.Control.QuickQClient("Q", "127.0.0.1", LightProtocol.EthernetRemote) { RemotePortOverride = port };
+
+        await q.RunAsync(new LightCue { Action = LightAction.FadeLevel, Playback = 2, FadeFrom = 0, Level = 60, FadeTime = 0.3 }, default);
+
+        var got = new List<string>();
+        while (rx.Available > 0) got.Add(System.Text.Encoding.ASCII.GetString((await rx.ReceiveAsync()).Buffer));
+        Assert.True(got.Count >= 5, $"only {got.Count} steps");
+        Assert.Equal("2,60L", got[^1]);
+        var levels = got.Select(x => int.Parse(x[2..^1])).ToList();
+        Assert.Equal(levels.OrderBy(x => x), levels);
+    }
+
+    [Fact]
+    public void Connection_store_fills_a_new_show()
+    {
+        CueDeck.Core.Persistence.ConnectionStore.FilePath = Path.Combine(Path.GetTempPath(), $"cd-conn-{Guid.NewGuid()}.json");
+        var old = new Show { AtemConnections = { new AtemConnectionConfig { Name = "ATEM", Host = "10.0.0.5" } } };
+        CueDeck.Core.Persistence.ConnectionStore.Save(old);
+
+        var fresh = new Show();
+        CueDeck.Core.Persistence.ConnectionStore.FillIfEmpty(fresh);
+        var own = new Show { LightConnections = { new LightConnectionConfig { Name = "Q" } } };
+        CueDeck.Core.Persistence.ConnectionStore.FillIfEmpty(own);
+
+        Assert.Equal("10.0.0.5", Assert.Single(fresh.AtemConnections).Host);
+        Assert.Empty(own.AtemConnections);
+    }
 }

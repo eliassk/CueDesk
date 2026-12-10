@@ -122,6 +122,7 @@ public sealed class Connections : IAsyncDisposable
             case AtemAction.SetPreview: atem.SetPreview(cue.Source, cue.MixEffect); break;
             case AtemAction.Cut: atem.Cut(cue.MixEffect); break;
             case AtemAction.Auto: atem.Auto(cue.MixEffect); break;
+            case AtemAction.SetAux: atem.SetAux(Math.Max(1, cue.Aux) - 1, cue.Source); break;
         }
     }
 

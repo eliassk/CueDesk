@@ -165,9 +165,17 @@ public partial class WaitCue : Cue
     partial void OnWaitTimeChanged(double value) => NotifyDisplay();
 }
 
+public enum GroupMode { PlayAll, StepThrough }
+
 public partial class GroupCue : Cue
 {
     [JsonIgnore] public override string Kind => "Group";
+
+    /// <summary>
+    /// PlayAll fires every child at once. StepThrough makes GO enter the group:
+    /// it fires the first child, and each further GO fires the next one.
+    /// </summary>
+    [ObservableProperty] private GroupMode _mode;
 
     public ObservableCollection<Cue> Children { get; set; } = [];
 
@@ -232,7 +240,7 @@ public partial class ObsCue : Cue
     partial void OnSourceNameChanged(string value) => NotifyDisplay();
 }
 
-public enum AtemAction { CutToProgram, SetPreview, Cut, Auto }
+public enum AtemAction { CutToProgram, SetPreview, Cut, Auto, SetAux }
 
 public partial class AtemCue : Cue
 {
@@ -243,9 +251,12 @@ public partial class AtemCue : Cue
     /// <summary>ATEM video source id, e.g. 1-8 inputs, 1000 bars, 3010 media player 1.</summary>
     [ObservableProperty] private int _source = 1;
     [ObservableProperty] private int _mixEffect;
+    /// <summary>AUX output, numbered from 1 as on the switcher, for <see cref="AtemAction.SetAux"/>.</summary>
+    [ObservableProperty] private int _aux = 1;
 
     protected override string DefaultName() => Action switch
     {
+        AtemAction.SetAux => $"ATEM AUX {Aux} {AtemSources.NameOf(Source)}",
         AtemAction.CutToProgram => $"ATEM program {AtemSources.NameOf(Source)}",
         AtemAction.SetPreview => $"ATEM preview {AtemSources.NameOf(Source)}",
         _ => $"ATEM {Action}",
@@ -253,6 +264,7 @@ public partial class AtemCue : Cue
 
     partial void OnActionChanged(AtemAction value) => NotifyDisplay();
     partial void OnSourceChanged(int value) => NotifyDisplay();
+    partial void OnAuxChanged(int value) => NotifyDisplay();
 }
 
 public enum SongAction
@@ -308,7 +320,7 @@ public partial class SongCue : Cue
 
 public enum LightProtocol { Osc, EthernetRemote }
 
-public enum LightAction { Go, Activate, Release, SetLevel, Pause, Back }
+public enum LightAction { Go, Activate, Release, SetLevel, FadeLevel, FlashOn, FlashOff, JumpToCue, Pause, Back }
 
 /// <summary>Triggers a playback on a ChamSys QuickQ lighting console.</summary>
 public partial class LightCue : Cue
@@ -320,14 +332,28 @@ public partial class LightCue : Cue
     [ObservableProperty] private int _playback = 1;
     /// <summary>Level in percent, for <see cref="LightAction.SetLevel"/>.</summary>
     [ObservableProperty] private double _level = 100;
+    /// <summary>Seconds, for <see cref="LightAction.FadeLevel"/>.</summary>
+    [ObservableProperty] private double _fadeTime = 3;
+    /// <summary>Start level in percent. Null starts from the last level CueDeck sent to the playback.</summary>
+    [ObservableProperty] private double? _fadeFrom;
+    /// <summary>Cue on the playback's cue stack, for <see cref="LightAction.JumpToCue"/>. MAY have a decimal part.</summary>
+    [ObservableProperty] private string _cueNumber = "1";
+
+    [JsonIgnore] public override double? Duration => Action == LightAction.FadeLevel ? FadeTime : 0;
 
     protected override string DefaultName() => Action switch
     {
         LightAction.SetLevel => $"Light PB {Playback} to {Level:0}%",
+        LightAction.FadeLevel => $"Light PB {Playback} fade to {Level:0}% in {FadeTime:0.#}s",
+        LightAction.JumpToCue => $"Light PB {Playback} cue {CueNumber}",
+        LightAction.FlashOn => $"Light PB {Playback} flash on",
+        LightAction.FlashOff => $"Light PB {Playback} flash off",
         _ => $"Light PB {Playback} {Action.ToString().ToLowerInvariant()}",
     };
 
-    partial void OnActionChanged(LightAction value) => NotifyDisplay();
+    partial void OnActionChanged(LightAction value) { NotifyDisplay(); OnPropertyChanged(nameof(Duration)); }
+    partial void OnFadeTimeChanged(double value) { NotifyDisplay(); OnPropertyChanged(nameof(Duration)); }
+    partial void OnCueNumberChanged(string value) => NotifyDisplay();
     partial void OnPlaybackChanged(int value) => NotifyDisplay();
     partial void OnLevelChanged(double value) => NotifyDisplay();
 }

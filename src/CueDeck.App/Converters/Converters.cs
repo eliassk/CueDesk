@@ -129,6 +129,7 @@ public static class Lists
     public static ContinueMode[] ContinueModes { get; } = Enum.GetValues<ContinueMode>();
     public static ObsAction[] ObsActions { get; } = Enum.GetValues<ObsAction>();
     public static AtemAction[] AtemActions { get; } = Enum.GetValues<AtemAction>();
+    public static GroupMode[] GroupModes { get; } = Enum.GetValues<GroupMode>();
     public static SongAction[] SongActions { get; } = Enum.GetValues<SongAction>();
     public static LightAction[] LightActions { get; } = Enum.GetValues<LightAction>();
     public static LightProtocol[] LightProtocols { get; } = Enum.GetValues<LightProtocol>();
@@ -257,6 +258,10 @@ public sealed class LightActionLabelConverter : IValueConverter
         LightAction.Activate => "Activate playback",
         LightAction.Release => "Release playback",
         LightAction.SetLevel => "Set playback level",
+        LightAction.FadeLevel => "Fade playback level over time",
+        LightAction.FlashOn => "Flash on (OSC only)",
+        LightAction.FlashOff => "Flash off (OSC only)",
+        LightAction.JumpToCue => "Jump to cue on the playback",
         LightAction.Pause => "Pause playback (OSC only)",
         LightAction.Back => "Back one cue (Ethernet Remote only)",
         _ => value?.ToString() ?? "",
@@ -273,6 +278,29 @@ public sealed class PlayGlyphConverter : IValueConverter
 
     public object Convert(object? value, Type targetType, object? parameter, CultureInfo culture) =>
         value is CueState.Running or CueState.PreWait ? "■" : "▶";
+
+    public object ConvertBack(object? value, Type targetType, object? parameter, CultureInfo culture) =>
+        throw new NotSupportedException();
+}
+
+/// <summary>Shows the level field for the actions that use it.</summary>
+public sealed class LightFieldConverter : IValueConverter
+{
+    public static readonly LightFieldConverter Level = new();
+
+    public object Convert(object? value, Type targetType, object? parameter, CultureInfo culture) =>
+        value is LightAction.SetLevel or LightAction.FadeLevel;
+
+    public object ConvertBack(object? value, Type targetType, object? parameter, CultureInfo culture) =>
+        throw new NotSupportedException();
+}
+
+public sealed class GroupModeLabelConverter : IValueConverter
+{
+    public static readonly GroupModeLabelConverter Instance = new();
+
+    public object Convert(object? value, Type targetType, object? parameter, CultureInfo culture) =>
+        value is GroupMode.StepThrough ? "Step through, one cue per GO" : "Play all at once";
 
     public object ConvertBack(object? value, Type targetType, object? parameter, CultureInfo culture) =>
         throw new NotSupportedException();

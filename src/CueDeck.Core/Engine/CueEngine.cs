@@ -30,6 +30,7 @@ public sealed class CueEngine(AudioRouter? audio, Connections connections)
     /// <summary>The cue the playhead moves to after GO on <paramref name="cue"/>: past the whole continue chain.</summary>
     public Cue? NextAfterGo(Cue cue, IReadOnlyList<Cue> flatRows)
     {
+        cue = EntryCue(cue);
         var list = Show.ContainerOf(cue);
         if (list is null) return null;
         var j = list.IndexOf(cue);
@@ -38,6 +39,10 @@ public sealed class CueEngine(AudioRouter? audio, Connections connections)
         var idx = IndexOf(flatRows, last);
         return idx >= 0 && idx + 1 < flatRows.Count ? flatRows[idx + 1] : null;
     }
+
+    /// <summary>The cue GO actually fires: the first child of a step-through group, else the cue itself.</summary>
+    public static Cue EntryCue(Cue cue) =>
+        cue is GroupCue { Mode: GroupMode.StepThrough, Children.Count: > 0 } g ? EntryCue(g.Children[0]) : cue;
 
     private static int IndexOf(IReadOnlyList<Cue> rows, Cue c)
     {
