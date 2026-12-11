@@ -11,8 +11,9 @@ public static class UpdateFeed
     public const string LatestUrl = "https://api.github.com/repos/eliassk/CueDesk/releases/latest";
 
     /// <summary>Name of the release file for this computer, or null when there is none.</summary>
+    /// <remarks>The Mac gets CueDeck.app. "CueDeck-macos-arm64.zip" holds the bare program for versions up to 1.2.1.</remarks>
     public static string? AssetName =>
-        OperatingSystem.IsWindows() ? "CueDeck-win-x64.zip" : OperatingSystem.IsMacOS() ? "CueDeck-macos-arm64.zip" : null;
+        OperatingSystem.IsWindows() ? "CueDeck-win-x64.zip" : OperatingSystem.IsMacOS() ? "CueDeck-mac.zip" : null;
 
     /// <summary>The release when it is newer than <paramref name="current"/> and has a checked file for this computer, else null.</summary>
     public static UpdateInfo? Newer(string json, Version current, string? assetName)

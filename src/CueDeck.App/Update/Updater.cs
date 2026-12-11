@@ -65,9 +65,18 @@ public sealed class Updater
     public async Task InstallAsync(UpdateInfo update)
     {
         var program = ProgramPath();
+        // Checked before the download, so a bare program on the Mac changes nothing.
+        var bundle = OperatingSystem.IsMacOS()
+            ? BundlePath(program) ?? throw new InvalidOperationException("Only CueDeck.app can update itself. Download it from the release page.")
+            : null;
         var bytes = await _http.GetByteArrayAsync(update.DownloadUrl);
         if (!Convert.ToHexString(SHA256.HashData(bytes)).Equals(update.Sha256, StringComparison.OrdinalIgnoreCase))
             throw new InvalidDataException("The download is damaged. Nothing was changed.");
+        if (bundle is not null)
+        {
+            ReplaceBundle(bundle, program, bytes);
+            return;
+        }
 
         var fresh = program + ".new";
         var old = program + ".old";
@@ -112,6 +121,51 @@ public sealed class Updater
         }
         catch (ArgumentException) { /* It has closed already. */ }
         return rest;
+    }
+
+    /// <summary>Puts the downloaded CueDeck.app in place of this one.</summary>
+    /// <remarks>The whole bundle MUST be replaced: a new program in the old bundle breaks its signature.</remarks>
+    private static void ReplaceBundle(string bundle, string program, byte[] bytes)
+    {
+        var parent = Path.GetDirectoryName(bundle)!;
+        var fresh = Path.Combine(parent, ".CueDeck.app.new");
+        var old = Path.Combine(parent, ".CueDeck.app.old");
+        foreach (var leftover in new[] { fresh, old })
+            if (Directory.Exists(leftover)) Directory.Delete(leftover, recursive: true);
+
+        ZipFile.ExtractToDirectory(new MemoryStream(bytes), fresh);
+        var app = Path.Combine(fresh, "CueDeck.app");
+        var exe = Path.Combine(app, "Contents", "MacOS", "CueDeck");
+        if (!File.Exists(exe))
+        {
+            Directory.Delete(fresh, recursive: true);
+            throw new InvalidDataException("The download holds no CueDeck app.");
+        }
+        File.SetUnixFileMode(exe, File.GetUnixFileMode(program));
+
+        Directory.Move(bundle, old);
+        try
+        {
+            Directory.Move(app, bundle);
+        }
+        catch
+        {
+            Directory.Move(old, bundle);
+            throw;
+        }
+        Directory.Delete(fresh, recursive: true);
+        // The running program still works after its files are gone.
+        try { Directory.Delete(old, recursive: true); } catch (IOException) { }
+    }
+
+    /// <summary>The CueDeck.app that holds <paramref name="program"/>, or null when it runs on its own.</summary>
+    private static string? BundlePath(string program)
+    {
+        var macOs = Path.GetDirectoryName(program);
+        var contents = Path.GetDirectoryName(macOs);
+        var bundle = Path.GetDirectoryName(contents);
+        return Path.GetFileName(macOs) == "MacOS" && Path.GetFileName(contents) == "Contents" && bundle?.EndsWith(".app") == true
+            ? bundle : null;
     }
 
     private static string ProgramPath() =>
