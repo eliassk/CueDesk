@@ -36,6 +36,9 @@ public sealed class PlanHost(MainViewModel vm) : IAsyncDisposable
     /// <summary>Address for colleagues. The key keeps strangers on the same Wi-Fi from guessing it.</summary>
     public string Url => $"http://{LanAddress()}:{Port}/{_settings.Key}";
 
+    /// <summary>The page for a projector, opened on this computer.</summary>
+    public string ScreenUrl => $"http://localhost:{Port}/{_settings.Key}/screen";
+
     public async Task StartAsync()
     {
         if (_app is not null) return;
@@ -43,8 +46,10 @@ public sealed class PlanHost(MainViewModel vm) : IAsyncDisposable
         builder.WebHost.UseUrls($"http://0.0.0.0:{Port}");
         builder.Logging.ClearProviders();
         var app = builder.Build();
-        var page = ReadPage();
+        var page = ReadPage("plan.html");
+        var screen = ReadPage("screen.html");
         app.MapGet("/{key}", (string key) => key == _settings.Key ? Results.Content(page, "text/html; charset=utf-8") : Results.NotFound());
+        app.MapGet("/{key}/screen", (string key) => key == _settings.Key ? Results.Content(screen, "text/html; charset=utf-8") : Results.NotFound());
         app.MapGet("/{key}/state", async (string key, HttpResponse response) =>
         {
             if (key != _settings.Key) return Results.NotFound();
@@ -81,7 +86,7 @@ public sealed class PlanHost(MainViewModel vm) : IAsyncDisposable
         try
         {
             if (DateTime.UtcNow - _last.At < TimeSpan.FromMilliseconds(700)) return _last.Text;
-            var view = await Dispatcher.UIThread.InvokeAsync(() => PlanView.Build(vm.View, vm.LastFired, vm.SelectedCue) with { OffsetMinutes = vm.OffsetMinutes });
+            var view = await Dispatcher.UIThread.InvokeAsync(() => PlanView.Build(vm.View, vm.LastFired, vm.SelectedCue).With(vm.Schedule, vm.View, vm.OffsetMinutes));
             _last = (DateTime.UtcNow, JsonSerializer.Serialize(view, Json));
             return _last.Text;
         }
@@ -91,9 +96,9 @@ public sealed class PlanHost(MainViewModel vm) : IAsyncDisposable
         }
     }
 
-    private static string ReadPage()
+    private static string ReadPage(string name)
     {
-        using var s = Avalonia.Platform.AssetLoader.Open(new Uri("avares://CueDeck/Assets/plan.html"));
+        using var s = Avalonia.Platform.AssetLoader.Open(new Uri("avares://CueDeck/Assets/" + name));
         using var r = new StreamReader(s);
         return r.ReadToEnd();
     }

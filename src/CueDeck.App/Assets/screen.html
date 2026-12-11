@@ -1,0 +1,138 @@
+<!DOCTYPE html>
+<html lang="pl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Plan</title>
+<style>
+  :root { color-scheme: dark; --u: min(1vw, 1.78vh); }
+  * { box-sizing: border-box; margin: 0; }
+  body { height: 100vh; overflow: hidden; background: #0f1115; color: #e8ebf2; font: calc(1.7 * var(--u))/1.25 system-ui, sans-serif;
+         display: grid; grid-template-rows: auto auto minmax(0, 1fr); gap: calc(1.4 * var(--u)); padding: calc(2 * var(--u)); font-variant-numeric: tabular-nums; }
+  header { display: flex; align-items: center; gap: calc(2 * var(--u)); }
+  #title { flex: 1; min-width: 0; color: #a9b2c6; font-size: calc(2 * var(--u)); font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  #offset { font-size: calc(2.4 * var(--u)); font-weight: 700; padding: calc(.5 * var(--u)) calc(1.6 * var(--u)); border-radius: 99px; background: #17382a; color: #6ee7ad; }
+  #offset.behind { background: #7a2420; color: #fff; } #offset:empty { display: none; }
+  #clock { font-size: calc(4.4 * var(--u)); font-weight: 700; line-height: 1; }
+  .cards { display: grid; grid-template-columns: 3fr 2fr; gap: calc(1.4 * var(--u)); }
+  .card { min-width: 0; border-radius: calc(1.4 * var(--u)); padding: calc(1.8 * var(--u)) calc(2.2 * var(--u)); display: flex; flex-direction: column; gap: calc(.8 * var(--u)); }
+  .now { background: #17382a; } .next { background: #332a14; }
+  .label { font-size: calc(1.7 * var(--u)); font-weight: 800; letter-spacing: .08em; }
+  .now .label { color: #3ddc8a; } .next .label { color: #f5b83d; }
+  .name { font-weight: 700; line-height: 1.12; overflow-wrap: anywhere; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 3; overflow: hidden; }
+  .now .name { font-size: calc(4.8 * var(--u)); } .next .name { font-size: calc(3.2 * var(--u)); }
+  .facts { margin-top: auto; display: flex; flex-wrap: wrap; justify-content: space-between; gap: 0 calc(2 * var(--u)); font-size: calc(2.1 * var(--u)); color: #d3d9e6; }
+  .left { font-weight: 700; color: #fff; } .over { color: #ffa59d; }
+  .track { height: calc(1 * var(--u)); border-radius: 99px; background: #0f1115; overflow: hidden; }
+  #bar { height: 100%; width: 0; background: #3ddc8a; } #bar.over { background: #ff6b60; }
+  #later { overflow: hidden; display: flex; flex-direction: column; gap: calc(.6 * var(--u)); }
+  .row { flex: none; display: flex; align-items: baseline; gap: calc(1.6 * var(--u)); background: #171a21; border-radius: calc(.8 * var(--u)); padding: calc(.9 * var(--u)) calc(1.6 * var(--u)); font-size: calc(2.1 * var(--u)); }
+  .row .t { min-width: calc(6.5 * var(--u)); font-weight: 700; } .row .n { flex: 1; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .row .e { color: #f5b83d; }
+  .head { flex: none; color: #a9b2c6; font-weight: 700; font-size: calc(1.7 * var(--u)); padding: calc(.6 * var(--u)) calc(.4 * var(--u)) 0; }
+  #lost { display: none; position: fixed; inset: auto 0 0; background: #7a2420; padding: 1vh; text-align: center; font-size: calc(2 * var(--u)); } .offline #lost { display: block; }
+  nav { position: fixed; right: calc(2 * var(--u)); bottom: calc(1.5 * var(--u)); display: flex; gap: 8px; transition: opacity .3s; } .idle nav { opacity: 0; } .idle { cursor: none; }
+  nav:focus-within { opacity: 1; }
+  button { font: 600 15px system-ui; color: #e8ebf2; background: #2b3140; border: 0; border-radius: 8px; padding: 10px 16px; cursor: pointer; }
+</style>
+</head>
+<body>
+<header><div id="title"></div><div id="offset"></div><div id="clock"></div></header>
+<div class="cards">
+  <section class="card now"><div class="label" id="lnow"></div><div class="name" id="now"></div>
+    <div class="facts"><span id="nowtime"></span><span class="left" id="left"></span></div><div class="track" id="track"><div id="bar"></div></div></section>
+  <section class="card next"><div class="label" id="lnext"></div><div class="name" id="next"></div>
+    <div class="facts"><span id="nexttime"></span><span class="left" id="in"></span></div></section>
+</div>
+<div id="later"></div>
+<div id="lost" role="status"></div>
+<nav><button id="lang"></button><button id="full"></button></nav>
+<script>
+const words = {
+  pl: { now: 'TERAZ', next: 'NASTĘPNE', lost: 'Brak połączenia. Plan może być nieaktualny.', before: 'Jeszcze nie zaczęliśmy', end: 'Koniec', ontime: 'O czasie', behind: 'min opóźnienia', ahead: 'min przed czasem',
+        left: 'zostało', over: 'po czasie', on: 'trwa', inn: 'za', soon: 'za chwilę', about: 'ok.', full: 'Pełny ekran', other: 'English' },
+  en: { now: 'NOW', next: 'NEXT', lost: 'Connection lost. The plan may be out of date.', before: 'Not started yet', end: 'The end', ontime: 'On time', behind: 'min behind', ahead: 'min ahead',
+        left: 'left', over: 'over time', on: 'running', inn: 'in', soon: 'in a moment', about: 'about', full: 'Full screen', other: 'Polski' } };
+const $ = id => document.getElementById(id);
+// The people in the hall read Polish, so the projector's own language does not matter.
+let lang = localStorage.getItem('lang') || 'pl', t = words[lang], state = null;
+// Text from the show goes in as text only, never as HTML.
+const el = (cls, text) => { const e = document.createElement('div'); e.className = cls; e.textContent = text; return e; };
+const two = n => String(n).padStart(2, '0');
+const day = 86400;
+const secs = hm => { const [h, m] = hm.split(':'); return h * 3600 + m * 60; };
+const nowSecs = () => { const d = new Date(); return d.getHours() * 3600 + d.getMinutes() * 60 + d.getSeconds(); };
+// Around midnight the shorter way is meant.
+const until = hm => { let d = secs(hm) - nowSecs(); if (d > day / 2) d -= day; if (d < -day / 2) d += day; return d; };
+const span = s => { s = Math.max(0, Math.floor(s)); const h = Math.floor(s / 3600), m = Math.floor(s % 3600 / 60); return h ? `${h}:${two(m)}:${two(s % 60)}` : `${m}:${two(s % 60)}`; };
+const times = i => i.start ? i.start + (i.end ? '–' + i.end : '') : '';
+const late = () => Math.max(0, state.offsetMinutes || 0);
+const moved = hm => { const s = (secs(hm) + late() * 60) % day; return `${two(Math.floor(s / 3600))}:${two(s / 60 % 60)}`; };
+
+function draw() {
+  const s = state; document.title = s.title; $('title').textContent = s.title;
+  const o = s.offsetMinutes;
+  $('offset').textContent = o === null ? '' : o === 0 ? t.ontime : o > 0 ? `${o} ${t.behind}` : `${-o} ${t.ahead}`;
+  $('offset').className = o > 0 ? 'behind' : '';
+  $('now').textContent = s.now ? s.now.name : t.before; $('nowtime').textContent = s.now ? times(s.now) : '';
+  $('next').textContent = s.next ? s.next.name : t.end;
+  $('nexttime').textContent = s.next?.start ? s.next.start + (late() ? ` (${t.about} ${moved(s.next.start)})` : '') : '';
+  const later = $('later'); later.replaceChildren();
+  let past = !s.next, count = 0;
+  if (s.next) for (const sec of s.sections) {
+    let head = sec.items.some(i => i.isNow || i.isNext) ? null : sec.name;
+    for (const i of sec.items) {
+      if (i.isNext) { past = true; continue; }
+      if (!past || i.isNow || count++ > 12) continue;
+      if (head) { later.append(el('head', head)); head = null; }
+      const row = el('row', ''); row.append(el('t', i.start || ''), el('n', i.name));
+      if (i.start && late()) row.append(el('e', `${t.about} ${moved(i.start)}`));
+      later.append(row);
+    }
+  }
+  fit(); beat();
+}
+// A row cut in half looks broken, so only whole rows stay.
+function fit() {
+  const box = $('later'), end = box.getBoundingClientRect().bottom;
+  for (const r of box.children) r.style.visibility = r.getBoundingClientRect().bottom > end + 1 ? 'hidden' : '';
+}
+function beat() {
+  const d = new Date(); $('clock').textContent = `${two(d.getHours())}:${two(d.getMinutes())}:${two(d.getSeconds())}`;
+  if (!state) return;
+  const s = state, run = s.startedAt ? (Date.now() - s.startedAt) / 1000 : 0;
+  // A plan for another time of day has no useful countdown.
+  const near = s.now ? s.offsetMinutes !== null : true;
+  const rest = s.now && near && s.plannedEnd ? until(s.plannedEnd) : null;
+  $('left').textContent = !s.now ? '' : rest === null ? `${t.on} ${span(run)}` : rest >= 0 ? `${t.left} ${span(rest)}` : `${span(-rest)} ${t.over}`;
+  $('left').classList.toggle('over', rest < 0);
+  $('track').style.visibility = rest === null ? 'hidden' : '';
+  $('bar').style.width = rest === null ? 0 : rest <= 0 ? '100%' : Math.min(100, run / (run + rest) * 100) + '%';
+  $('bar').classList.toggle('over', rest < 0);
+  const wait = near && s.next?.start ? until(s.next.start) + late() * 60 : null;
+  $('in').textContent = wait === null || wait > 6 * 3600 || wait < -3 * 3600 ? '' : wait > 60 ? `${t.inn} ${wait >= 3600 ? span(wait) : Math.ceil(wait / 60) + ' min'}` : t.soon;
+}
+function speak() {
+  t = words[lang]; document.documentElement.lang = lang;
+  $('lnow').textContent = t.now; $('lnext').textContent = t.next; $('lost').textContent = t.lost; $('full').textContent = t.full; $('lang').textContent = t.other;
+  if (state) draw();
+}
+$('lang').onclick = () => { lang = lang === 'pl' ? 'en' : 'pl'; localStorage.setItem('lang', lang); speak(); };
+$('full').onclick = () => document.fullscreenElement ? document.exitFullscreen() : document.documentElement.requestFullscreen();
+let quiet; const wake = () => { document.body.classList.remove('idle'); clearTimeout(quiet); quiet = setTimeout(() => document.body.classList.add('idle'), 3000); };
+addEventListener('mousemove', wake); addEventListener('keydown', wake); addEventListener('resize', fit); wake();
+let last = '';
+async function tick() {
+  try {
+    const r = await fetch('state', { cache: 'no-store', signal: AbortSignal.timeout(4000) });
+    if (!r.ok) throw 0;
+    const text = await r.text();
+    document.body.classList.remove('offline');
+    if (text !== last) { last = text; state = JSON.parse(text); draw(); }
+  } catch { document.body.classList.add('offline'); }
+  setTimeout(tick, 1000);
+}
+speak(); setInterval(beat, 250); tick();
+</script>
+</body>
+</html>

@@ -112,7 +112,7 @@ public sealed partial class MainViewModel : ObservableObject
 
     private bool CanGo() => !IsPlanning;
 
-    private static readonly FilePickerFileType PackageType = new("CueDeck show package") { Patterns = ["*" + ShowPackage.Extension] };
+    private static readonly FilePickerFileType PackageType = new("Show with music (zip)") { Patterns = ["*" + ShowPackage.Extension, "*" + ShowPackage.OldExtension] };
 
     [RelayCommand]
     private async Task ExportPackage()
@@ -120,17 +120,18 @@ public sealed partial class MainViewModel : ObservableObject
         if (_top is null) return;
         var file = await _top.StorageProvider.SaveFilePickerAsync(new FilePickerSaveOptions
         {
-            Title = "Export show package",
+            Title = "Export the show with its music",
             SuggestedFileName = Show.Name + ShowPackage.Extension,
             DefaultExtension = ShowPackage.Extension,
-            FileTypeChoices = [PackageType],
+            FileTypeChoices = [new("Zip archive") { Patterns = ["*" + ShowPackage.Extension] }],
         });
         if (file?.TryGetLocalPath() is not { } path) return;
         try
         {
+            StatusText = "Exporting…";
             var missing = await Task.Run(() => ShowPackage.Export(Show, path));
             StatusText = missing.Count == 0
-                ? $"Exported {Path.GetFileName(path)}"
+                ? $"Exported {Path.GetFileName(path)} with all its music, {new FileInfo(path).Length / 1e6:0} MB"
                 : $"Exported {Path.GetFileName(path)}, but {missing.Count} audio file(s) were missing: {string.Join(", ", missing.Select(Path.GetFileName))}";
         }
         catch (Exception ex)
@@ -146,7 +147,7 @@ public sealed partial class MainViewModel : ObservableObject
         if (_top is null) return;
         var files = await _top.StorageProvider.OpenFilePickerAsync(new FilePickerOpenOptions
         {
-            Title = "Import show package",
+            Title = "Import a show from a zip",
             FileTypeFilter = [PackageType],
         });
         if (files is not [var f] || f.TryGetLocalPath() is not { } package) return;

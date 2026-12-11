@@ -2,7 +2,12 @@ using CueDeck.Core.Model;
 
 namespace CueDeck.Core.Engine;
 
-public sealed record PlanItem(string Number, string Name, string Notes, string? Time, string? Category, string? Color, bool IsNow, bool IsNext);
+public sealed record PlanItem(string Number, string Name, string Notes, string? Time, string? Category, string? Color, bool IsNow, bool IsNext)
+{
+    /// <summary>Planned times as "16:10", also when they come from the notes.</summary>
+    public string? Start { get; init; }
+    public string? End { get; init; }
+}
 
 public sealed record PlanSection(string? Name, List<PlanItem> Items);
 
@@ -11,6 +16,20 @@ public sealed record PlanView(string Title, PlanItem? Now, PlanItem? Next, List<
 {
     /// <summary>Whole minutes off the plan: positive is behind, negative is ahead, null is unknown.</summary>
     public int? OffsetMinutes { get; init; }
+
+    /// <summary>When the current item started, in milliseconds since 1970.</summary>
+    public long? StartedAt { get; init; }
+    public string? PlannedEnd { get; init; }
+
+    /// <summary>The plan with the timing of the running show.</summary>
+    public PlanView With(Schedule schedule, Show show, int? offsetMinutes) => this with
+    {
+        OffsetMinutes = offsetMinutes,
+        StartedAt = schedule.Current is null ? null : new DateTimeOffset(schedule.Started).ToUnixTimeMilliseconds(),
+        PlannedEnd = Text(schedule.PlannedEnd(show)),
+    };
+
+    private static string? Text(TimeSpan? t) => t?.ToString(@"hh\:mm");
 
     // A step-through group at the top is a section. Everything else at the top is an item by itself.
     private static bool IsSection(Cue c) => c is GroupCue { Mode: GroupMode.StepThrough, Children.Count: > 0 };
@@ -39,7 +58,10 @@ public sealed record PlanView(string Title, PlanItem? Now, PlanItem? Next, List<
 
         PlanItem Item(Cue c) => new(c.Number, c.DisplayName, c.Notes,
             // A time taken from the notes is already in them.
-            string.IsNullOrWhiteSpace(c.PlannedTime) ? null : c.PlannedText, c.ShownCategory?.Name, c.ShownCategory?.Color, c == now, c == next);
+            string.IsNullOrWhiteSpace(c.PlannedTime) ? null : c.PlannedText, c.ShownCategory?.Name, c.ShownCategory?.Color, c == now, c == next)
+        {
+            Start = Text(c.Planned?.Start), End = Text(c.Planned?.End),
+        };
 
         var sections = new List<PlanSection>();
         foreach (var c in show.Cues)

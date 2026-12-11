@@ -391,8 +391,8 @@
             <MenuItem Header="_Save" Command="{Binding SaveShowCommand}" InputGesture="Ctrl+S" />
             <MenuItem Header="Save _as…" Command="{Binding SaveShowAsCommand}" />
             <Separator />
-            <MenuItem Header="Export show package…" Command="{Binding ExportPackageCommand}" />
-            <MenuItem Header="Import show package…" Command="{Binding ImportPackageCommand}" />
+            <MenuItem Header="Export show with music (zip)…" Command="{Binding ExportPackageCommand}" />
+            <MenuItem Header="Import show from a zip…" Command="{Binding ImportPackageCommand}" />
             <Separator />
             <MenuItem Header="Create sample show…" Command="{Binding CreateSampleShowCommand}" />
             <MenuItem Header="Check for updates…" Command="{Binding CheckForUpdatesCommand}" />
@@ -1077,6 +1077,8 @@
                         <TextBox Text="{Binding PlanUrl, Mode=OneWay}" IsReadOnly="True" />
                         <Button Grid.Column="2" Content="Copy" MinHeight="34" Command="{Binding CopyPlanUrlCommand}" />
                       </Grid>
+                      <Button Classes="add" Content="Open the big screen" Command="{Binding OpenScreenCommand}"
+                              ToolTip.Tip="A page for a projector, with now, next, the plan and the timing. It also switches the plan for colleagues on." />
                     </StackPanel>
                   </Border>
 
@@ -1110,6 +1112,8 @@
                     <TextBox Text="{Binding SelectedPlan.Name}" />
                     <Button Grid.Column="2" Content="Delete plan" MinHeight="34" Command="{Binding DeletePlanCommand}" />
                   </Grid>
+                  <Button Classes="add" Content="Open the big screen" Command="{Binding OpenScreenCommand}"
+                          ToolTip.Tip="A page for a projector, with now, next, the plan and the timing. It also switches the plan for colleagues on." />
                   <Button Classes="add" Content="Back to the full show" Command="{Binding ShowPlanCommand}" IsVisible="{Binding IsPlanOpen}" />
 
                   <Border Classes="group">

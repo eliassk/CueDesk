@@ -437,6 +437,22 @@ public class PresetAndPlaybackTests
     }
 
     [Fact]
+    public void The_plan_page_gets_the_times_of_the_running_item()
+    {
+        var a = new MemoCue { Name = "A", PlannedTime = "16:00" };
+        var b = new MemoCue { Name = "B", PlannedTime = "16:10-16:30" };
+        var show = new Show { Cues = { a, b } };
+        var schedule = new Schedule();
+        Assert.Null(PlanView.Build(show, null, a).With(schedule, show, null).StartedAt);
+
+        schedule.Enter(show, a, new DateTime(2026, 12, 11, 16, 2, 0));
+        var view = PlanView.Build(show, a, b).With(schedule, show, 2);
+        Assert.Equal("16:10", view.PlannedEnd);
+        Assert.Equal(("16:10", "16:30"), (view.Next!.Start, view.Next.End));
+        Assert.Equal(new DateTimeOffset(schedule.Started).ToUnixTimeMilliseconds(), view.StartedAt);
+    }
+
+    [Fact]
     public void Identical_groups_match_a_preset()
     {
         GroupCue Group(string scene) => new() { Children = { new ObsCue { SceneName = scene, Number = scene }, new SongCue { Action = SongAction.Clear } } };

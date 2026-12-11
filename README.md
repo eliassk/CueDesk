@@ -73,7 +73,7 @@ Open the **Connections** tab, add your OBS machines and the ATEM, then **Apply a
 
 Switch the top-bar toggle to **Planning** to build an event away from the venue. Planning mode disconnects OBS, ATEM, SongPresentation and QuickQ and turns GO off, so nothing reaches real gear.
 
-When the show is ready, use **File → Export show package…**. It writes one `.cuedeck` file with the show and every audio file it uses. On the show PC, use **File → Import show package…**, pick the file and a folder; CueDeck unpacks it there and opens the show. Connections keep their names and addresses, so check them in the Connections tab at the venue. OBS passwords are not in the package and MUST be entered on the show PC.
+When the show is ready, use **File → Export show with music (zip)…**. It writes one `.zip` with the show and every audio file it uses. Videos that OBS plays are not in it. On the show PC, use **File → Import show from a zip…**, pick the file and a folder; CueDeck unpacks it there and opens the show. Connections keep their names and addresses, so check them in the Connections tab at the venue. OBS passwords are not in the package and MUST be entered on the show PC.
 
 ## Claude (MCP)
 
@@ -127,6 +127,7 @@ The cue engine and file format have unit tests (`dotnet test`). The ATEM client 
 - **No sleep.** While CueDeck is open and not in planning mode, the computer and the screen stay awake.
 - **Plans.** A plan, such as a dress rehearsal, is another running order over the show's own cues. Paste it in the *Plans* tab, then select a line and add items of the show to it. The buttons above the list switch between the plan and the full show. The timing and the colleagues' page follow the open one. GO on a plan's line starts its clock and plays nothing. Deleting or moving a line, or an item right under it, changes only the plan. A cue added on a plan's line also goes into the show, after the cue it follows, or at the end. CueDeck always opens with the full show.
 - **Autosave.** CueDeck saves every change within a few seconds once the show has a file. A new show MUST be saved once by hand. The previous version is kept every ten minutes, the last 30 per show, in `%AppData%\CueDeck\backups` (`~/Library/Application Support/CueDeck/backups` on macOS).
+- **Big screen.** *Open the big screen* in the *Plans* tab opens a page for a projector: the clock, what is on now with the time left, what is next, the rest of the plan, and how far off the plan you are. When the show is behind, it also gives the expected times. It shows names and times, never notes. It switches the plan for colleagues on.
 - **Plan for colleagues.** Switch it on in the *Connections* tab and send the address. The page shows what is on now, what is next and the whole plan, on any phone on the same network. It is read-only and off by default. It listens on port 3791, so Windows MAY ask to allow CueDeck through the firewall.
 - **Categories and folding.** Give a cue or group a category to colour its rows; cues inside a group take the group's colour. The arrow on a group folds it. A folded group opens when standby moves into it.
 - **Stop all inside a group or preset** no longer stops the cues fired together with it.

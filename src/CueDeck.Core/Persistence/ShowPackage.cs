@@ -9,7 +9,11 @@ namespace CueDeck.Core.Persistence;
 /// </summary>
 public static class ShowPackage
 {
-    public const string Extension = ".cuedeck";
+    public const string Extension = ".zip";
+
+    /// <summary>The same format under the name used before. It MUST still import.</summary>
+    public const string OldExtension = ".cuedeck";
+
     private const string ShowEntry = "show" + ShowFile.Extension;
 
     /// <summary>Writes the package. Returns the media files that were missing and left out.</summary>
@@ -17,10 +21,25 @@ public static class ShowPackage
     {
         var json = System.Text.Json.Nodes.JsonNode.Parse(ShowFile.Serialize(show))!;
         var missing = new List<string>();
-        var used = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
 
-        if (File.Exists(packagePath)) File.Delete(packagePath);
-        using var zip = ZipFile.Open(packagePath, ZipArchiveMode.Create);
+        // An export that fails MUST NOT leave half a package or lose the one before.
+        var temp = packagePath + ".tmp";
+        if (File.Exists(temp)) File.Delete(temp);
+        try
+        {
+            using (var zip = ZipFile.Open(temp, ZipArchiveMode.Create)) Fill(zip, show, json, missing);
+            File.Move(temp, packagePath, overwrite: true);
+        }
+        finally
+        {
+            if (File.Exists(temp)) File.Delete(temp);
+        }
+        return missing;
+    }
+
+    private static void Fill(ZipArchive zip, Show show, System.Text.Json.Nodes.JsonNode json, List<string> missing)
+    {
+        var used = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
 
         var folders = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
         string AddFolder(string src)
@@ -68,7 +87,6 @@ public static class ShowPackage
             Rewrite(preset?["cues"] as System.Text.Json.Nodes.JsonArray);
         using (var w = new StreamWriter(zip.CreateEntry(ShowEntry).Open()))
             w.Write(json.ToJsonString(new System.Text.Json.JsonSerializerOptions { WriteIndented = true }));
-        return missing;
     }
 
     /// <summary>Unpacks into <paramref name="folder"/> and returns the path of the show file there.</summary>

@@ -161,7 +161,7 @@ public sealed partial class MainViewModel
         if (after is not null && Show.ContainerOf(after) is { } list) list.Insert(list.IndexOf(after) + 1, cue);
         else Show.Cues.Add(cue);
         entry.Cues.Insert(after is null ? entry.Cues.Count : entry.Cues.IndexOf(after.Id) + 1, cue.Id);
-        if (View.Find(item.Id) is { } row) row.Collapsed = false;
+        item.Collapsed = false;
         Changed();
         SelectedCue = cue;
         StatusText = after is null ? "Added here and at the end of the full show" : $"Added here and in the full show, after {after.DisplayName}";

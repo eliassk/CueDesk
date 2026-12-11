@@ -87,6 +87,24 @@ public sealed partial class MainViewModel
         }
     }
 
+    /// <summary>Opens the projector page in the browser. It needs the plan page, so that goes on too.</summary>
+    [RelayCommand]
+    private async Task OpenScreen()
+    {
+        if (_plan is null) return;
+        try
+        {
+            await _plan.StartAsync();
+            IsPlanShared = true;
+            System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo(_plan.ScreenUrl) { UseShellExecute = true });
+            StatusText = "Opened the big screen in the browser";
+        }
+        catch (Exception ex)
+        {
+            StatusText = $"Could not open the big screen: {ex.Message}";
+        }
+    }
+
     [RelayCommand]
     private async Task CopyPlanUrl()
     {
