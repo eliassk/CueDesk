@@ -202,6 +202,17 @@ public sealed partial class MainViewModel
         Apply(Show.Cues, null);
     }
 
+    /// <summary>Category of the selected cue, for the picker.</summary>
+    public Category? SelectedCategory
+    {
+        get => SelectedCue?.Category;
+        // The picker also sends null when its list changes, so only the Clear button takes a category away.
+        set
+        {
+            if (value is not null && value != SelectedCue?.Category) SetCategory(value);
+        }
+    }
+
     /// <summary>Puts the selected cue in a category. Null takes it out.</summary>
     [RelayCommand]
     private void SetCategory(Category? category)
@@ -209,6 +220,7 @@ public sealed partial class MainViewModel
         if (SelectedCue is not { } cue) return;
         cue.CategoryId = category?.Id;
         cue.Category = category;
+        OnPropertyChanged(nameof(SelectedCategory));
         ShowCategories();
         IsDirty = true;
     }

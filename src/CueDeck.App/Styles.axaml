@@ -186,9 +186,42 @@
 
   <!-- Inspector tabs: calmer headers. -->
   <Style Selector="TabItem">
-    <Setter Property="FontSize" Value="15" />
+    <Setter Property="FontSize" Value="13.5" />
+    <Setter Property="FontWeight" Value="SemiBold" />
     <Setter Property="MinHeight" Value="40" />
-    <Setter Property="Padding" Value="4,0,16,0" />
+    <Setter Property="Padding" Value="4,0,14,0" />
+  </Style>
+
+  <!-- Sidebar: each subject sits in its own box. -->
+  <Style Selector="Border.group">
+    <Setter Property="Background" Value="#1B1F27" />
+    <Setter Property="BorderBrush" Value="{StaticResource DeckLine}" />
+    <Setter Property="BorderThickness" Value="1" />
+    <Setter Property="CornerRadius" Value="10" />
+    <Setter Property="Padding" Value="14,0,14,14" />
+    <Setter Property="Margin" Value="0,12,0,0" />
+  </Style>
+  <Style Selector="Border.group TextBlock.section">
+    <Setter Property="Margin" Value="0,13,0,0" />
+  </Style>
+  <Style Selector="Border.group TextBlock.label">
+    <Setter Property="Margin" Value="0,10,0,4" />
+  </Style>
+  <Style Selector="TextBlock.hint">
+    <Setter Property="Foreground" Value="{StaticResource DeckMuted}" />
+    <Setter Property="FontSize" Value="12" />
+    <Setter Property="LineHeight" Value="17" />
+    <Setter Property="TextWrapping" Value="Wrap" />
+  </Style>
+  <Style Selector="Button.add">
+    <Setter Property="HorizontalAlignment" Value="Stretch" />
+    <Setter Property="HorizontalContentAlignment" Value="Center" />
+    <Setter Property="MinHeight" Value="34" />
+    <Setter Property="Margin" Value="0,10,0,0" />
+    <Setter Property="CornerRadius" Value="6" />
+    <Setter Property="Background" Value="Transparent" />
+    <Setter Property="BorderBrush" Value="{StaticResource DeckLine}" />
+    <Setter Property="BorderThickness" Value="1" />
   </Style>
 
   <Style Selector="Border.card">

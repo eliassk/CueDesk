@@ -177,15 +177,29 @@
                                       SelectedValueBinding="{Binding Name}" DisplayMemberBinding="{Binding Name}"
                                       SelectedValue="{Binding Connection}" />
                             <TextBlock Classes="label" Text="Action" />
-                            <ComboBox HorizontalAlignment="Stretch" ItemsSource="{x:Static c:Lists.ObsActions}" SelectedItem="{Binding Action}" />
-                            <TextBlock Classes="label" Text="Scene" />
-                            <AutoCompleteBox Text="{Binding SceneName}" ItemsSource="{Binding $parent[Window].DataContext.ObsSceneNames}" FilterMode="ContainsOrdinal" MinimumPrefixLength="0" />
-                            <TextBlock Classes="label" Text="Source or input" />
-                            <TextBox Text="{Binding SourceName}" />
-                            <TextBlock Classes="label" Text="Film position (s, for Seek media)" />
-                            <TextBox Text="{Binding MediaTime}" />
-                            <TextBlock Classes="label" Text="Volume (dB, for Set input volume)" />
-                            <TextBox Text="{Binding VolumeDb}" />
+                            <ComboBox HorizontalAlignment="Stretch" ItemsSource="{x:Static c:Lists.ObsActions}" SelectedItem="{Binding Action}">
+                              <ComboBox.ItemTemplate>
+                                <DataTemplate>
+                                  <TextBlock Text="{Binding Converter={x:Static c:ActionLabelConverter.Instance}}" />
+                                </DataTemplate>
+                              </ComboBox.ItemTemplate>
+                            </ComboBox>
+                            <StackPanel IsVisible="{Binding Action, Converter={x:Static c:ObsFieldConverter.Scene}}">
+                              <TextBlock Classes="label" Text="Scene" />
+                              <AutoCompleteBox Text="{Binding SceneName}" ItemsSource="{Binding $parent[Window].DataContext.ObsSceneNames}" FilterMode="ContainsOrdinal" MinimumPrefixLength="0" />
+                            </StackPanel>
+                            <StackPanel IsVisible="{Binding Action, Converter={x:Static c:ObsFieldConverter.Source}}">
+                              <TextBlock Classes="label" Text="Source or input" />
+                              <TextBox Text="{Binding SourceName}" />
+                            </StackPanel>
+                            <StackPanel IsVisible="{Binding Action, Converter={x:Static ObjectConverters.Equal}, ConverterParameter={x:Static m:ObsAction.SeekMedia}}">
+                              <TextBlock Classes="label" Text="Film position (s)" />
+                              <TextBox Text="{Binding MediaTime}" />
+                            </StackPanel>
+                            <StackPanel IsVisible="{Binding Action, Converter={x:Static ObjectConverters.Equal}, ConverterParameter={x:Static m:ObsAction.SetInputVolume}}">
+                              <TextBlock Classes="label" Text="Volume (dB)" />
+                              <TextBox Text="{Binding VolumeDb}" />
+                            </StackPanel>
                           </StackPanel>
                         </DataTemplate>
 
@@ -197,7 +211,13 @@
                                       SelectedValueBinding="{Binding Name}" DisplayMemberBinding="{Binding Name}"
                                       SelectedValue="{Binding Connection}" />
                             <TextBlock Classes="label" Text="Action" />
-                            <ComboBox HorizontalAlignment="Stretch" ItemsSource="{x:Static c:Lists.AtemActions}" SelectedItem="{Binding Action}" />
+                            <ComboBox HorizontalAlignment="Stretch" ItemsSource="{x:Static c:Lists.AtemActions}" SelectedItem="{Binding Action}">
+                              <ComboBox.ItemTemplate>
+                                <DataTemplate>
+                                  <TextBlock Text="{Binding Converter={x:Static c:ActionLabelConverter.Instance}}" />
+                                </DataTemplate>
+                              </ComboBox.ItemTemplate>
+                            </ComboBox>
                             <TextBlock Classes="label" Text="Source" />
                             <ComboBox HorizontalAlignment="Stretch" ItemsSource="{x:Static c:Lists.AtemSourceIds}" SelectedItem="{Binding Source}">
                               <ComboBox.ItemTemplate>
@@ -702,7 +722,7 @@
                   <TextBlock Classes="muted" Margin="0,24" TextWrapping="Wrap" IsVisible="{Binding !HasSelection}"
                              Text="Select a cue to edit it, or add one from the toolbar." />
                   <StackPanel IsVisible="{Binding HasSelection}">
-                    <Grid ColumnDefinitions="84,10,*">
+                    <Grid ColumnDefinitions="76,10,*" Margin="0,4,0,0">
                       <StackPanel>
                         <TextBlock Classes="label" Text="Number" />
                         <TextBox Text="{Binding SelectedCue.Number}" />
@@ -713,59 +733,64 @@
                       </StackPanel>
                     </Grid>
 
-                    <Border Background="#22FFC53D" CornerRadius="6" Padding="10,8" Margin="0,10,0,0"
+                    <Border Background="#22FFC53D" CornerRadius="8" Padding="12,9" Margin="0,12,0,0"
                             IsVisible="{Binding SelectedCue.Warning, Converter={x:Static ObjectConverters.IsNotNull}, FallbackValue=False}">
                       <TextBlock Text="{Binding SelectedCue.Warning}" Foreground="#FFC53D" FontSize="12.5" TextWrapping="Wrap" />
                     </Border>
-                    <TextBlock Classes="label" Text="Category" />
-                    <ItemsControl ItemsSource="{Binding Show.Categories}">
-                      <ItemsControl.ItemsPanel>
-                        <ItemsPanelTemplate><WrapPanel /></ItemsPanelTemplate>
-                      </ItemsControl.ItemsPanel>
-                      <ItemsControl.ItemTemplate>
-                        <DataTemplate DataType="m:Category">
-                          <Button Classes="tool" Margin="0,0,4,4" Background="{Binding Color, Converter={x:Static c:HexBrushConverter.Instance}, ConverterParameter=tint}"
-                                  Command="{Binding $parent[Window].DataContext.SetCategoryCommand}" CommandParameter="{Binding}">
-                            <StackPanel Orientation="Horizontal" Spacing="6">
-                              <Ellipse Width="8" Height="8" VerticalAlignment="Center" Fill="{Binding Color, Converter={x:Static c:HexBrushConverter.Instance}}" />
-                              <TextBlock Text="{Binding Name}" />
-                            </StackPanel>
-                          </Button>
-                        </DataTemplate>
-                      </ItemsControl.ItemTemplate>
-                    </ItemsControl>
-                    <Grid ColumnDefinitions="*,Auto">
-                      <TextBlock Classes="muted" FontSize="12" VerticalAlignment="Center" Text="{Binding SelectedCue.Category.Name, StringFormat='Now: {0}', FallbackValue='No category of its own', TargetNullValue='No category of its own'}" />
-                      <Button Grid.Column="1" Classes="mini" Content="Clear" Command="{Binding SetCategoryCommand}" />
-                    </Grid>
 
-                    <TextBlock Classes="section" Text="Timing" />
-                    <TextBlock Classes="label" Text="Planned time" />
-                    <TextBox Text="{Binding SelectedCue.PlannedTime}" Watermark="{Binding SelectedCue.PlannedText}"
-                             ToolTip.Tip="11:07 or 11:07–11:22. Leave it empty to use a time at the start of the notes. CueDeck compares items, not the cues inside them." />
-                    <Grid ColumnDefinitions="*,10,*">
+                    <!-- What the cue does, by type. -->
+                    <Border Classes="group">
+                      <ContentControl Content="{Binding SelectedCue}" />
+                    </Border>
+
+                    <Border Classes="group">
                       <StackPanel>
-                        <TextBlock Classes="label" Text="Pre-wait (s)" />
-                        <TextBox Text="{Binding SelectedCue.PreWait}" />
+                        <TextBlock Classes="section" Text="Notes" />
+                        <TextBox Margin="0,8,0,0" Text="{Binding SelectedCue.Notes}" AcceptsReturn="True" TextWrapping="Wrap" MinHeight="64" />
+                        <TextBlock Classes="label" Text="Category" />
+                        <Grid ColumnDefinitions="*,8,Auto">
+                          <ComboBox HorizontalAlignment="Stretch" PlaceholderText="None of its own" ItemsSource="{Binding Show.Categories}" SelectedItem="{Binding SelectedCategory}">
+                            <ComboBox.ItemTemplate>
+                              <DataTemplate DataType="m:Category">
+                                <StackPanel Orientation="Horizontal" Spacing="8">
+                                  <Ellipse Width="9" Height="9" VerticalAlignment="Center" Fill="{Binding Color, Converter={x:Static c:HexBrushConverter.Instance}}" />
+                                  <TextBlock Text="{Binding Name}" />
+                                </StackPanel>
+                              </DataTemplate>
+                            </ComboBox.ItemTemplate>
+                          </ComboBox>
+                          <Button Grid.Column="2" Content="Clear" MinHeight="34" Command="{Binding SetCategoryCommand}"
+                                  IsVisible="{Binding SelectedCategory, Converter={x:Static ObjectConverters.IsNotNull}}" />
+                        </Grid>
                       </StackPanel>
-                      <StackPanel Grid.Column="2">
-                        <TextBlock Classes="label" Text="Post-wait (s)" />
-                        <TextBox Text="{Binding SelectedCue.PostWait}" ToolTip.Tip="For auto-continue: seconds from this cue's start to the next cue." />
+                    </Border>
+
+                    <Border Classes="group">
+                      <StackPanel>
+                        <TextBlock Classes="section" Text="Timing" />
+                        <TextBlock Classes="label" Text="Then" />
+                        <ComboBox HorizontalAlignment="Stretch" ItemsSource="{x:Static c:Lists.ContinueModes}" SelectedItem="{Binding SelectedCue.Continue}">
+                          <ComboBox.ItemTemplate>
+                            <DataTemplate>
+                              <TextBlock Text="{Binding Converter={x:Static c:ContinueLabelConverter.Instance}}" TextTrimming="CharacterEllipsis" />
+                            </DataTemplate>
+                          </ComboBox.ItemTemplate>
+                        </ComboBox>
+                        <Grid ColumnDefinitions="*,10,*">
+                          <StackPanel>
+                            <TextBlock Classes="label" Text="Wait before (s)" />
+                            <TextBox Text="{Binding SelectedCue.PreWait}" />
+                          </StackPanel>
+                          <StackPanel Grid.Column="2">
+                            <TextBlock Classes="label" Text="Wait after (s)" />
+                            <TextBox Text="{Binding SelectedCue.PostWait}" ToolTip.Tip="For auto-continue: seconds from this cue's start to the next cue." />
+                          </StackPanel>
+                        </Grid>
+                        <TextBlock Classes="label" Text="Planned time" />
+                        <TextBox Text="{Binding SelectedCue.PlannedTime}" Watermark="{Binding SelectedCue.PlannedText}"
+                                 ToolTip.Tip="11:07 or 11:07–11:22. Leave it empty to use a time at the start of the notes. CueDeck compares items, not the cues inside them." />
                       </StackPanel>
-                    </Grid>
-                    <TextBlock Classes="label" Text="When this cue fires" />
-                    <ComboBox HorizontalAlignment="Stretch" ItemsSource="{x:Static c:Lists.ContinueModes}" SelectedItem="{Binding SelectedCue.Continue}">
-                      <ComboBox.ItemTemplate>
-                        <DataTemplate>
-                          <TextBlock Text="{Binding Converter={x:Static c:ContinueLabelConverter.Instance}}" />
-                        </DataTemplate>
-                      </ComboBox.ItemTemplate>
-                    </ComboBox>
-
-                    <ContentControl Content="{Binding SelectedCue}" />
-
-                    <TextBlock Classes="section" Text="Notes" />
-                    <TextBox Margin="0,8,0,0" Text="{Binding SelectedCue.Notes}" AcceptsReturn="True" TextWrapping="Wrap" MinHeight="72" />
+                    </Border>
                   </StackPanel>
                 </StackPanel>
               </ScrollViewer>
@@ -774,7 +799,7 @@
             <TabItem Header="Presets">
               <ScrollViewer Padding="0,0,14,0">
                 <StackPanel Margin="0,0,0,18">
-                  <TextBlock Classes="muted" FontSize="12" TextWrapping="Wrap" Margin="0,12,0,8"
+                  <TextBlock Classes="hint" Margin="0,12,0,8"
                              Text="A preset is a set of actions that fire together. Change it here and every cue that uses it changes." />
                   <ListBox ItemsSource="{Binding Show.Presets}" SelectedItem="{Binding SelectedPreset}" Background="Transparent" MaxHeight="220">
                     <ListBox.ItemTemplate>
@@ -787,7 +812,7 @@
                       </DataTemplate>
                     </ListBox.ItemTemplate>
                   </ListBox>
-                  <Button Margin="0,6,0,0" Content="＋  New preset" Command="{Binding NewPresetCommand}" />
+                  <Button Classes="add" Content="＋  New preset" Command="{Binding NewPresetCommand}" />
 
                   <StackPanel IsVisible="{Binding HasPreset}">
                     <TextBlock Classes="label" Text="Name" />
@@ -829,7 +854,7 @@
                       <TextBox Text="{Binding SelectedAction.PreWait}" />
                       <Button Margin="0,10,0,0" Classes="mini" Content="Delete this action" Command="{Binding DeletePresetActionCommand}" />
                     </StackPanel>
-                    <TextBlock Classes="muted" FontSize="12" TextWrapping="Wrap" Margin="0,14,0,0"
+                    <TextBlock Classes="hint" Margin="0,14,0,0"
                                Text="To fill something in per cue, type a name in braces, such as {}{scene}, in a scene, source, setlist, song number or cue number field. Each cue that uses the preset then asks for it." />
                   </StackPanel>
                 </StackPanel>
@@ -839,7 +864,7 @@
             <TabItem Header="Categories">
               <ScrollViewer Padding="0,0,14,0">
                 <StackPanel Margin="0,0,0,18">
-                  <TextBlock Classes="muted" FontSize="12" TextWrapping="Wrap" Margin="0,12,0,8"
+                  <TextBlock Classes="hint" Margin="0,12,0,8"
                              Text="Categories colour the rows. Cues inside a group take the group's colour unless they have their own." />
                   <ItemsControl ItemsSource="{Binding Show.Categories}">
                     <ItemsControl.ItemTemplate>
@@ -868,7 +893,7 @@
                       </DataTemplate>
                     </ItemsControl.ItemTemplate>
                   </ItemsControl>
-                  <Button Margin="0,6,0,0" Content="＋  Add category" Command="{Binding AddCategoryCommand}" />
+                  <Button Classes="add" Content="＋  Add category" Command="{Binding AddCategoryCommand}" />
                 </StackPanel>
               </ScrollViewer>
             </TabItem>
@@ -876,113 +901,137 @@
             <TabItem Header="Connections">
               <ScrollViewer Padding="0,0,14,0">
                 <StackPanel Margin="0,0,0,18">
-                  <TextBlock Classes="section" Text="OBS" />
-                  <TextBlock Classes="muted" FontSize="12" Margin="0,4,0,6" Text="obs-websocket 5 (OBS 28 and later), default port 4455." />
-                  <ItemsControl ItemsSource="{Binding Show.ObsConnections}">
-                    <ItemsControl.ItemTemplate>
-                      <DataTemplate DataType="m:ObsConnectionConfig">
-                        <Border Background="{StaticResource DeckRaised}" CornerRadius="10" Padding="12" Margin="0,5">
-                          <StackPanel Spacing="8">
-                            <Grid ColumnDefinitions="*,8,Auto">
-                              <TextBox Text="{Binding Name}" Watermark="Name" FontWeight="SemiBold" />
-                              <Button Grid.Column="2" Classes="mini" Content="Remove"
-                                      Command="{Binding $parent[Window].DataContext.RemoveConnectionCommand}" CommandParameter="{Binding}" />
-                            </Grid>
-                            <Grid ColumnDefinitions="*,8,76">
-                              <TextBox Text="{Binding Host}" Watermark="Host" />
-                              <TextBox Grid.Column="2" Text="{Binding Port}" Watermark="Port" />
-                            </Grid>
-                            <TextBox Text="{Binding Password}" PasswordChar="•" Watermark="Password" />
-                          </StackPanel>
-                        </Border>
-                      </DataTemplate>
-                    </ItemsControl.ItemTemplate>
-                  </ItemsControl>
-                  <Button Margin="0,6,0,0" Content="＋  Add OBS" Command="{Binding AddObsConnectionCommand}" />
+                  <Border Classes="group">
+                    <StackPanel>
+                      <TextBlock Classes="section" Text="OBS" />
+                      <TextBlock Classes="hint" Margin="0,4,0,6" Text="obs-websocket 5 (OBS 28 and later), default port 4455." />
+                      <ItemsControl ItemsSource="{Binding Show.ObsConnections}">
+                        <ItemsControl.ItemTemplate>
+                          <DataTemplate DataType="m:ObsConnectionConfig">
+                            <Border Background="{StaticResource DeckRaised}" CornerRadius="10" Padding="12" Margin="0,5">
+                              <StackPanel Spacing="8">
+                                <Grid ColumnDefinitions="*,8,Auto">
+                                  <TextBox Text="{Binding Name}" Watermark="Name" FontWeight="SemiBold" />
+                                  <Button Grid.Column="2" Classes="mini" Content="Remove"
+                                          Command="{Binding $parent[Window].DataContext.RemoveConnectionCommand}" CommandParameter="{Binding}" />
+                                </Grid>
+                                <Grid ColumnDefinitions="*,8,76">
+                                  <TextBox Text="{Binding Host}" Watermark="Host" />
+                                  <TextBox Grid.Column="2" Text="{Binding Port}" Watermark="Port" />
+                                </Grid>
+                                <TextBox Text="{Binding Password}" PasswordChar="•" Watermark="Password" />
+                              </StackPanel>
+                            </Border>
+                          </DataTemplate>
+                        </ItemsControl.ItemTemplate>
+                      </ItemsControl>
+                      <Button Classes="add" Content="＋  Add OBS" Command="{Binding AddObsConnectionCommand}" />
+                    </StackPanel>
+                  </Border>
 
-                  <TextBlock Classes="section" Text="ATEM switcher" />
-                  <TextBlock Classes="muted" FontSize="12" Margin="0,4,0,6" Text="Television Studio HD and other ATEMs, over the network." />
-                  <ItemsControl ItemsSource="{Binding Show.AtemConnections}">
-                    <ItemsControl.ItemTemplate>
-                      <DataTemplate DataType="m:AtemConnectionConfig">
-                        <Border Background="{StaticResource DeckRaised}" CornerRadius="10" Padding="12" Margin="0,5">
-                          <StackPanel Spacing="8">
-                            <Grid ColumnDefinitions="*,8,Auto">
-                              <TextBox Text="{Binding Name}" Watermark="Name" FontWeight="SemiBold" />
-                              <Button Grid.Column="2" Classes="mini" Content="Remove"
-                                      Command="{Binding $parent[Window].DataContext.RemoveConnectionCommand}" CommandParameter="{Binding}" />
-                            </Grid>
-                            <TextBox Text="{Binding Host}" Watermark="IP address" />
-                          </StackPanel>
-                        </Border>
-                      </DataTemplate>
-                    </ItemsControl.ItemTemplate>
-                  </ItemsControl>
-                  <Button Margin="0,6,0,0" Content="＋  Add ATEM" Command="{Binding AddAtemConnectionCommand}" />
+                  <Border Classes="group">
+                    <StackPanel>
+                      <TextBlock Classes="section" Text="ATEM switcher" />
+                      <TextBlock Classes="hint" Margin="0,4,0,6" Text="Television Studio HD and other ATEMs, over the network." />
+                      <ItemsControl ItemsSource="{Binding Show.AtemConnections}">
+                        <ItemsControl.ItemTemplate>
+                          <DataTemplate DataType="m:AtemConnectionConfig">
+                            <Border Background="{StaticResource DeckRaised}" CornerRadius="10" Padding="12" Margin="0,5">
+                              <StackPanel Spacing="8">
+                                <Grid ColumnDefinitions="*,8,Auto">
+                                  <TextBox Text="{Binding Name}" Watermark="Name" FontWeight="SemiBold" />
+                                  <Button Grid.Column="2" Classes="mini" Content="Remove"
+                                          Command="{Binding $parent[Window].DataContext.RemoveConnectionCommand}" CommandParameter="{Binding}" />
+                                </Grid>
+                                <TextBox Text="{Binding Host}" Watermark="IP address" />
+                              </StackPanel>
+                            </Border>
+                          </DataTemplate>
+                        </ItemsControl.ItemTemplate>
+                      </ItemsControl>
+                      <Button Classes="add" Content="＋  Add ATEM" Command="{Binding AddAtemConnectionCommand}" />
+                    </StackPanel>
+                  </Border>
 
-                  <TextBlock Classes="section" Text="QuickQ lighting" />
-                  <TextBlock Classes="muted" FontSize="12" Margin="0,4,0,6" TextWrapping="Wrap"
-                             Text="On the console, enable OSC or Ethernet Remote Control in Settings, Network, Protocols." />
-                  <ItemsControl ItemsSource="{Binding Show.LightConnections}">
-                    <ItemsControl.ItemTemplate>
-                      <DataTemplate DataType="m:LightConnectionConfig">
-                        <Border Background="{StaticResource DeckRaised}" CornerRadius="10" Padding="12" Margin="0,5">
-                          <StackPanel Spacing="8">
-                            <Grid ColumnDefinitions="*,8,Auto">
-                              <TextBox Text="{Binding Name}" Watermark="Name" FontWeight="SemiBold" />
-                              <Button Grid.Column="2" Classes="mini" Content="Remove"
-                                      Command="{Binding $parent[Window].DataContext.RemoveConnectionCommand}" CommandParameter="{Binding}" />
-                            </Grid>
-                            <Grid ColumnDefinitions="*,8,150">
-                              <TextBox Text="{Binding Host}" Watermark="Console IP address" />
-                              <ComboBox Grid.Column="2" HorizontalAlignment="Stretch" ItemsSource="{x:Static c:Lists.LightProtocols}" SelectedItem="{Binding Protocol}" />
-                            </Grid>
-                          </StackPanel>
-                        </Border>
-                      </DataTemplate>
-                    </ItemsControl.ItemTemplate>
-                  </ItemsControl>
-                  <Button Margin="0,6,0,0" Content="＋  Add QuickQ" Command="{Binding AddLightConnectionCommand}" />
+                  <Border Classes="group">
+                    <StackPanel>
+                      <TextBlock Classes="section" Text="QuickQ lighting" />
+                      <TextBlock Classes="hint" Margin="0,4,0,6"
+                                 Text="On the console, enable OSC or Ethernet Remote Control in Settings, Network, Protocols." />
+                      <ItemsControl ItemsSource="{Binding Show.LightConnections}">
+                        <ItemsControl.ItemTemplate>
+                          <DataTemplate DataType="m:LightConnectionConfig">
+                            <Border Background="{StaticResource DeckRaised}" CornerRadius="10" Padding="12" Margin="0,5">
+                              <StackPanel Spacing="8">
+                                <Grid ColumnDefinitions="*,8,Auto">
+                                  <TextBox Text="{Binding Name}" Watermark="Name" FontWeight="SemiBold" />
+                                  <Button Grid.Column="2" Classes="mini" Content="Remove"
+                                          Command="{Binding $parent[Window].DataContext.RemoveConnectionCommand}" CommandParameter="{Binding}" />
+                                </Grid>
+                                <Grid ColumnDefinitions="*,8,150">
+                                  <TextBox Text="{Binding Host}" Watermark="Console IP address" />
+                                  <ComboBox Grid.Column="2" HorizontalAlignment="Stretch" ItemsSource="{x:Static c:Lists.LightProtocols}" SelectedItem="{Binding Protocol}" />
+                                </Grid>
+                              </StackPanel>
+                            </Border>
+                          </DataTemplate>
+                        </ItemsControl.ItemTemplate>
+                      </ItemsControl>
+                      <Button Classes="add" Content="＋  Add QuickQ" Command="{Binding AddLightConnectionCommand}" />
+                    </StackPanel>
+                  </Border>
 
-                  <TextBlock Classes="section" Text="SongPresentation" />
-                  <TextBlock Classes="muted" FontSize="12" Margin="0,4,0,6" Text="Lyrics app on the operator laptop, default port 4000." />
-                  <ItemsControl ItemsSource="{Binding Show.SongConnections}">
-                    <ItemsControl.ItemTemplate>
-                      <DataTemplate DataType="m:SongConnectionConfig">
-                        <Border Background="{StaticResource DeckRaised}" CornerRadius="10" Padding="12" Margin="0,5">
-                          <StackPanel Spacing="8">
-                            <Grid ColumnDefinitions="*,8,Auto">
-                              <TextBox Text="{Binding Name}" Watermark="Name" FontWeight="SemiBold" />
-                              <Button Grid.Column="2" Classes="mini" Content="Remove"
-                                      Command="{Binding $parent[Window].DataContext.RemoveConnectionCommand}" CommandParameter="{Binding}" />
-                            </Grid>
-                            <Grid ColumnDefinitions="*,8,76">
-                              <TextBox Text="{Binding Host}" Watermark="Host or name.local" />
-                              <TextBox Grid.Column="2" Text="{Binding Port}" Watermark="Port" />
-                            </Grid>
-                          </StackPanel>
-                        </Border>
-                      </DataTemplate>
-                    </ItemsControl.ItemTemplate>
-                  </ItemsControl>
-                  <Button Margin="0,6,0,0" Content="＋  Add SongPresentation" Command="{Binding AddSongConnectionCommand}" />
+                  <Border Classes="group">
+                    <StackPanel>
+                      <TextBlock Classes="section" Text="SongPresentation" />
+                      <TextBlock Classes="hint" Margin="0,4,0,6" Text="Lyrics app on the operator laptop, default port 4000." />
+                      <ItemsControl ItemsSource="{Binding Show.SongConnections}">
+                        <ItemsControl.ItemTemplate>
+                          <DataTemplate DataType="m:SongConnectionConfig">
+                            <Border Background="{StaticResource DeckRaised}" CornerRadius="10" Padding="12" Margin="0,5">
+                              <StackPanel Spacing="8">
+                                <Grid ColumnDefinitions="*,8,Auto">
+                                  <TextBox Text="{Binding Name}" Watermark="Name" FontWeight="SemiBold" />
+                                  <Button Grid.Column="2" Classes="mini" Content="Remove"
+                                          Command="{Binding $parent[Window].DataContext.RemoveConnectionCommand}" CommandParameter="{Binding}" />
+                                </Grid>
+                                <Grid ColumnDefinitions="*,8,76">
+                                  <TextBox Text="{Binding Host}" Watermark="Host or name.local" />
+                                  <TextBox Grid.Column="2" Text="{Binding Port}" Watermark="Port" />
+                                </Grid>
+                              </StackPanel>
+                            </Border>
+                          </DataTemplate>
+                        </ItemsControl.ItemTemplate>
+                      </ItemsControl>
+                      <Button Classes="add" Content="＋  Add SongPresentation" Command="{Binding AddSongConnectionCommand}" />
+                    </StackPanel>
+                  </Border>
 
-                  <Button Classes="accent" Margin="0,24,0,0" Height="38" HorizontalAlignment="Stretch" Content="Apply and connect" Command="{Binding ReconnectCommand}" />
-                  <TextBlock Classes="muted" FontSize="12" TextWrapping="Wrap" Margin="0,8,0,0"
+                  <Button Classes="accent" Margin="0,16,0,0" Height="38" HorizontalAlignment="Stretch" Content="Apply and connect" Command="{Binding ReconnectCommand}" />
+                  <TextBlock Classes="hint" Margin="0,8,0,0"
                              Text="Passwords stay on this computer and are not saved in the show file." />
 
-                  <TextBlock Classes="section" Text="Plan for colleagues" />
-                  <TextBlock Classes="muted" FontSize="12" TextWrapping="Wrap" Margin="0,4,0,6"
-                             Text="A web page with what is on now, what is next and the whole plan. It opens on any phone on the same network and cannot control the show. Anyone with the address can read the names and notes of the items." />
-                  <ToggleSwitch OnContent="Shared" OffContent="Off" IsChecked="{Binding IsPlanShared}" />
-                  <Grid ColumnDefinitions="*,8,Auto" IsVisible="{Binding PlanUrl, Converter={x:Static ObjectConverters.IsNotNull}}">
-                    <TextBox Text="{Binding PlanUrl, Mode=OneWay}" IsReadOnly="True" />
-                    <Button Grid.Column="2" Content="Copy" MinHeight="34" Command="{Binding CopyPlanUrlCommand}" />
-                  </Grid>
+                  <Border Classes="group">
+                    <StackPanel>
+                      <TextBlock Classes="section" Text="Plan for colleagues" />
+                      <TextBlock Classes="hint" Margin="0,4,0,6"
+                                 Text="A web page with what is on now, what is next and the whole plan. It opens on any phone on the same network and cannot control the show. Anyone with the address can read the names and notes of the items." />
+                      <ToggleSwitch OnContent="Shared" OffContent="Off" IsChecked="{Binding IsPlanShared}" />
+                      <Grid ColumnDefinitions="*,8,Auto" IsVisible="{Binding PlanUrl, Converter={x:Static ObjectConverters.IsNotNull}}">
+                        <TextBox Text="{Binding PlanUrl, Mode=OneWay}" IsReadOnly="True" />
+                        <Button Grid.Column="2" Content="Copy" MinHeight="34" Command="{Binding CopyPlanUrlCommand}" />
+                      </Grid>
+                    </StackPanel>
+                  </Border>
 
-                  <TextBlock Classes="section" Text="Panic" />
-                  <TextBlock Classes="label" Text="Fade-out time (s)" />
-                  <TextBox Text="{Binding Show.PanicFadeSeconds}" />
+                  <Border Classes="group">
+                    <StackPanel>
+                      <TextBlock Classes="section" Text="Panic" />
+                      <TextBlock Classes="label" Text="Fade-out time (s)" />
+                      <TextBox Text="{Binding Show.PanicFadeSeconds}" />
+                    </StackPanel>
+                  </Border>
                 </StackPanel>
               </ScrollViewer>
             </TabItem>

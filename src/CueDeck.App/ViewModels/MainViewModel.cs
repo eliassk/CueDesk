@@ -163,7 +163,7 @@ public sealed partial class MainViewModel : ObservableObject
     }
 
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(StandbyText), nameof(HasSelection))]
+    [NotifyPropertyChangedFor(nameof(StandbyText), nameof(HasSelection), nameof(SelectedCategory))]
     private Cue? _selectedCue;
 
     public bool HasSelection => SelectedCue is not null;

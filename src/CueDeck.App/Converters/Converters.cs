@@ -321,6 +321,34 @@ public sealed class PlayGlyphConverter : IValueConverter
 }
 
 /// <summary>Shows the level field for the actions that use it.</summary>
+/// <summary>Tells which fields an OBS action uses, so the inspector shows only those.</summary>
+public sealed class ObsFieldConverter(Func<ObsAction, bool> uses) : IValueConverter
+{
+    public static readonly ObsFieldConverter Scene = new(a => a is ObsAction.SetProgramScene or ObsAction.SetPreviewScene or ObsAction.ShowSource or ObsAction.HideSource);
+    public static readonly ObsFieldConverter Source = new(a => a is ObsAction.ShowSource or ObsAction.HideSource or ObsAction.MuteInput or ObsAction.UnmuteInput
+        or ObsAction.SetInputVolume or ObsAction.RestartMedia or ObsAction.PlayMedia or ObsAction.PauseMedia or ObsAction.SeekMedia);
+
+    public object Convert(object? value, Type targetType, object? parameter, CultureInfo culture) => value is ObsAction a && uses(a);
+
+    public object ConvertBack(object? value, Type targetType, object? parameter, CultureInfo culture) =>
+        throw new NotSupportedException();
+}
+
+/// <summary>Shows an action such as SetProgramScene as "Set program scene".</summary>
+public sealed class ActionLabelConverter : IValueConverter
+{
+    public static readonly ActionLabelConverter Instance = new();
+
+    public object Convert(object? value, Type targetType, object? parameter, CultureInfo culture)
+    {
+        var words = System.Text.RegularExpressions.Regex.Replace(value?.ToString() ?? "", "(?<=[a-z])(?=[A-Z])", " ");
+        return words.Length == 0 ? "" : words[0] + words[1..].ToLowerInvariant();
+    }
+
+    public object ConvertBack(object? value, Type targetType, object? parameter, CultureInfo culture) =>
+        throw new NotSupportedException();
+}
+
 public sealed class LightFieldConverter : IValueConverter
 {
     public static readonly LightFieldConverter Level = new();
