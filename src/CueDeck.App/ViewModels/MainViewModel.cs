@@ -19,6 +19,7 @@ public sealed partial class MainViewModel : ObservableObject
 
     private readonly AudioRouter? _audio;
     private readonly DispatcherTimer _timer;
+    private readonly DispatcherTimer _checkTimer;
     private TopLevel? _top;
 
     public MainViewModel()
@@ -46,6 +47,8 @@ public sealed partial class MainViewModel : ObservableObject
             Clock = DateTime.Now.ToString("HH:mm:ss");
         });
         _timer.Start();
+        _checkTimer = new DispatcherTimer(TimeSpan.FromSeconds(2), DispatcherPriority.Background, (_, _) => _ = CheckShowAsync());
+        _checkTimer.Start();
 
         LoadShow(new Show(), null);
     }
@@ -176,6 +179,7 @@ public sealed partial class MainViewModel : ObservableObject
         (newValue as PresetCue)?.SyncValues();
         if (oldValue is not null) oldValue.IsStandby = false;
         if (newValue is not null) newValue.IsStandby = true;
+        ShowNextGo();
     }
 
     partial void OnIsDirtyChanged(bool value) => OnPropertyChanged(nameof(Title));
@@ -190,6 +194,7 @@ public sealed partial class MainViewModel : ObservableObject
         var next = Engine.NextAfterGo(cue, _allRows);
         cue = CueEngine.EntryCue(cue);
         Engine.Go(cue);
+        LastFired = cue;
         SelectedCue = next;
         StatusText = $"GO {cue.Number} {cue.DisplayName}";
     }
@@ -618,6 +623,7 @@ public sealed partial class MainViewModel : ObservableObject
         Sync(Converters.Shared.LightConnections, show.LightConnections);
         show.LightConnections = Converters.Shared.LightConnections;
         SelectedPreset = null;
+        LastFired = null;
         Show = show;
         ShowPath = path;
         Engine.Show = show;
@@ -645,6 +651,7 @@ public sealed partial class MainViewModel : ObservableObject
     {
         ConnectionStore.Save(Show);
         _timer.Stop();
+        _checkTimer.Stop();
         Engine.StopAll();
         _ = Connections.DisposeAsync().AsTask();
         _audio?.Dispose();

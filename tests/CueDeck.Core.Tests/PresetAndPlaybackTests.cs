@@ -164,6 +164,122 @@ public class PresetAndPlaybackTests
     }
 
     [Fact]
+    public void Missing_files_scenes_and_connections_give_warnings()
+    {
+        var dir = TempDir();
+        Directory.CreateDirectory(Path.Combine(dir, "music"));
+        Ramp(dir, "here.wav", 1);
+        var preset = new Preset();
+        preset.Cues.Add(new ObsCue { Connection = "OBS", SceneName = "{scene}" });
+        var blank = new PresetCue { Preset = preset };
+        var filled = new PresetCue { Preset = preset };
+        filled.Values[0].Value = "Nope";
+        var here = new AudioCue { FilePath = "here.wav" };
+        var gone = new AudioCue { FilePath = "gone.wav" };
+        var music = new PlaylistCue { Folder = "music" };
+        var good = new ObsCue { Connection = "OBS", SceneName = "Quiz" };
+        var bad = new ObsCue { Connection = "OBS", SceneName = "quiz" };
+        var atem = new AtemCue { Connection = "ATEM" };
+        var light = new LightCue();
+        var song = new SongCue { Connection = "Lyrics" };
+        var inner = new GroupCue { Children = { here, gone } };
+        var outer = new GroupCue { Children = { inner } };
+        var fine = new GroupCue { Children = { good } };
+        var show = new Show
+        {
+            BaseDirectory = dir, Presets = { preset },
+            ObsConnections = { new ObsConnectionConfig { Name = "OBS" } },
+            SongConnections = { new SongConnectionConfig { Name = "Lyrics" } },
+            LightConnections = { new LightConnectionConfig { Name = "QuickQ" } },
+        };
+        foreach (var c in new Cue[] { outer, fine, music, bad, atem, light, song, blank, filled }) show.Cues.Add(c);
+        show.Renumber();
+
+        ShowCheck.Apply(show, ShowCheck.Probe(ShowCheck.Paths(show)), _ => ["Quiz"], new HashSet<string> { "Lyrics" });
+        Assert.Null(here.Warning);
+        Assert.Contains("gone.wav", gone.Warning);
+        Assert.Contains("gone.wav", inner.Warning);
+        Assert.Contains("1.1.2", outer.Warning);
+        Assert.Null(fine.Warning);
+        Assert.Contains("No music", music.Warning);
+        Assert.Contains("\"quiz\"", bad.Warning);
+        Assert.Contains("not set up", atem.Warning);
+        Assert.Null(light.Warning);
+        Assert.Contains("not connected", song.Warning);
+        Assert.Contains("Fill in \"scene\"", blank.Warning);
+        Assert.Contains("\"Nope\"", filled.Warning);
+        Assert.Null(preset.Cues[0].Warning);
+
+        // Scenes are unknown while OBS is offline, so nothing is claimed about them.
+        Ramp(dir, "gone.wav", 1);
+        ShowCheck.Apply(show, ShowCheck.Probe(ShowCheck.Paths(show)), _ => null, new HashSet<string>());
+        Assert.Null(bad.Warning);
+        Assert.Null(filled.Warning);
+        Assert.Null(outer.Warning);
+        Assert.Null(song.Warning);
+        Assert.DoesNotContain("warning", ShowFile.Serialize(show));
+    }
+
+    [Fact]
+    public void Plan_shows_the_item_on_now_and_the_next_one()
+    {
+        GroupCue Item(string name) => new() { Name = name, Mode = GroupMode.StepThrough, Children = { new MemoCue { Name = name + "1" }, new MemoCue { Name = name + "2" } } };
+        var a = Item("A");
+        var b = new GroupCue { Name = "B", Children = { new MemoCue() } };
+        var c = Item("C");
+        var part1 = new GroupCue { Name = "Part 1", Mode = GroupMode.StepThrough, Children = { a, b } };
+        var part2 = new GroupCue { Name = "Part 2", Mode = GroupMode.StepThrough, Children = { c } };
+        var show = new Show { Cues = { part1, part2 } };
+        show.Renumber();
+        (string?, string?) At(Cue? fired, Cue? standby)
+        {
+            var v = PlanView.Build(show, fired, standby);
+            return (v.Now?.Name, v.Next?.Name);
+        }
+
+        Assert.Equal((null, "A"), At(null, part1));
+        Assert.Equal(("A", "B"), At(a.Children[0], a.Children[1]));
+        Assert.Equal(("A", "B"), At(a.Children[1], b));
+        Assert.Equal(("B", "C"), At(b, part2));
+        Assert.Equal(("C", null), At(c.Children[1], null));
+        var view = PlanView.Build(show, a, b);
+        Assert.Equal(["Part 1", "Part 2"], view.Sections.Select(s => s.Name));
+        Assert.Equal(["1.1", "1.2"], view.Sections[0].Items.Select(i => i.Number));
+        Assert.True(view.Sections[0].Items[1].IsNext);
+    }
+
+    [Fact]
+    public void Cues_on_go_lists_the_chain_and_enters_step_groups()
+    {
+        var a = new MemoCue { Continue = ContinueMode.AutoContinue };
+        var b = new GroupCue { Children = { new MemoCue(), new MemoCue() } };
+        var c = new MemoCue();
+        var step = new GroupCue { Mode = GroupMode.StepThrough, Children = { a, b, c } };
+        var (engine, _, _) = Make(step);
+        Assert.Equal([a, b], engine.CuesOnGo(step));
+        Assert.Equal([b], engine.CuesOnGo(b));
+        Assert.Equal([c], engine.CuesOnGo(c));
+    }
+
+    [Theory]
+    [InlineData("v1.2.0", "1.1.9.0", "sha256:ab", true)]
+    [InlineData("v1.10.0", "1.9.0.0", "sha256:ab", true)]
+    [InlineData("v1.2.0", "1.2.0.0", "sha256:ab", false)]
+    [InlineData("v1.1.0", "1.2.0.0", "sha256:ab", false)]
+    [InlineData("v1.2.0", "1.1.0.0", null, false)]
+    [InlineData("nightly", "1.1.0.0", "sha256:ab", false)]
+    public void Update_feed_offers_only_newer_checked_releases(string tag, string current, string? digest, bool offered)
+    {
+        var json = new JsonObject
+        {
+            ["tag_name"] = tag, ["body"] = "Notes", ["html_url"] = "https://github.com/x",
+            ["assets"] = new JsonArray(new JsonObject { ["name"] = "a.zip", ["digest"] = digest, ["browser_download_url"] = "https://github.com/x/a.zip" }),
+        }.ToJsonString();
+        Assert.Equal(offered, UpdateFeed.Newer(json, Version.Parse(current), "a.zip") is not null);
+        Assert.Null(UpdateFeed.Newer(json, Version.Parse(current), "other.zip"));
+    }
+
+    [Fact]
     public void Identical_groups_match_a_preset()
     {
         GroupCue Group(string scene) => new() { Children = { new ObsCue { SceneName = scene, Number = scene }, new SongCue { Action = SongAction.Clear } } };

@@ -349,6 +349,7 @@
             <MenuItem Header="Import show package…" Command="{Binding ImportPackageCommand}" />
             <Separator />
             <MenuItem Header="Create sample show…" Command="{Binding CreateSampleShowCommand}" />
+            <MenuItem Header="Check for updates…" Command="{Binding CheckForUpdatesCommand}" />
           </MenuItem>
           <MenuItem Header="_Cue">
             <MenuItem Header="Audio" Command="{Binding AddCueCommand}" CommandParameter="Audio" />
@@ -476,7 +477,7 @@
       </Button>
 
       <Border Grid.Column="1" Classes="card" Margin="16,0" Padding="22,16" BoxShadow="{StaticResource DeckCardShadow}">
-        <Grid ColumnDefinitions="Auto,*" RowDefinitions="Auto,Auto,Auto">
+        <Grid ColumnDefinitions="Auto,*" RowDefinitions="Auto,Auto,Auto,Auto,Auto">
           <StackPanel Grid.ColumnSpan="2" Orientation="Horizontal" Spacing="8">
             <Ellipse Width="8" Height="8" Fill="{StaticResource DeckStandby}" VerticalAlignment="Center" />
             <TextBlock Classes="header" Text="STANDBY" Foreground="{StaticResource DeckStandby}" VerticalAlignment="Center" />
@@ -491,7 +492,12 @@
           <TextBlock Grid.Row="1" Grid.Column="1" FontSize="30" FontWeight="SemiBold" Margin="0,8,0,0" VerticalAlignment="Center"
                      Text="{Binding StandbyText}" TextTrimming="CharacterEllipsis" />
           <TextBlock Grid.Row="2" Grid.ColumnSpan="2" Classes="muted" FontSize="13" Margin="0,6,0,0"
-                     Text="{Binding SelectedCue.Notes}" TextTrimming="CharacterEllipsis" />
+                     Text="{Binding SelectedCue.Notes}" TextTrimming="CharacterEllipsis"
+                     IsVisible="{Binding SelectedCue.Notes, Converter={x:Static StringConverters.IsNotNullOrEmpty}, FallbackValue=False}" />
+          <TextBlock Grid.Row="3" Grid.ColumnSpan="2" FontSize="13" Margin="0,6,0,0" Foreground="{StaticResource DeckStandby}"
+                     Text="{Binding GoPlays}" ToolTip.Tip="{Binding GoPlays}" TextTrimming="CharacterEllipsis" />
+          <TextBlock Grid.Row="4" Grid.ColumnSpan="2" Classes="muted" FontSize="13" Margin="0,2,0,0"
+                     Text="{Binding GoThen}" TextTrimming="CharacterEllipsis" />
         </Grid>
       </Border>
 
@@ -554,10 +560,13 @@
                   <Grid ColumnDefinitions="4,70,*,96,76,110,76,104,44">
                     <Border Grid.Column="0" CornerRadius="2" Margin="0,8" Background="{Binding State, Converter={x:Static c:StateBrushConverter.Instance}}" />
                     <Border Grid.Column="0" CornerRadius="2" Margin="0,8" Background="{StaticResource DeckStandby}" IsVisible="{Binding IsStandby}" />
+                    <Border Grid.Column="0" CornerRadius="2" Margin="0,8" Background="{StaticResource DeckStandby}" IsVisible="{Binding PlaysOnGo}" />
+                    <Border Grid.Column="0" Grid.ColumnSpan="9" CornerRadius="8" Margin="0,1" IsHitTestVisible="False"
+                            BorderThickness="1" BorderBrush="#90F5B83D" IsVisible="{Binding PlaysOnGo}" />
                     <Border Grid.Column="1" Width="4" CornerRadius="2" Margin="4,8" HorizontalAlignment="Left"
                             Background="{Binding ShownCategory.Color, Converter={x:Static c:HexBrushConverter.Instance}}" />
                     <TextBlock Grid.Column="1" Classes="mono" Margin="14,0" VerticalAlignment="Center" FontSize="14" FontWeight="SemiBold" Text="{Binding Number}" />
-                    <Grid Grid.Column="2" ColumnDefinitions="Auto,Auto,*,Auto" VerticalAlignment="Center"
+                    <Grid Grid.Column="2" ColumnDefinitions="Auto,Auto,*,Auto,Auto,Auto" VerticalAlignment="Center"
                                 Margin="{Binding Depth, Converter={x:Static c:DepthIndentConverter.Instance}}">
                       <TextBlock Text="└" Classes="muted" Margin="0,0,8,0" IsVisible="{Binding Depth}" VerticalAlignment="Center" />
                       <Button Grid.Column="1" Classes="tool" Padding="4,0" Margin="0,0,6,0" FontSize="15" VerticalAlignment="Center" Focusable="False" ToolTip.Tip="Fold or unfold this group"
@@ -569,6 +578,13 @@
                         <TextBlock Text="{Binding Notes}" Classes="muted" FontSize="11.5" FontStyle="Italic" TextTrimming="CharacterEllipsis"
                                    IsVisible="{Binding Notes, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" ToolTip.Tip="{Binding Notes}" />
                       </StackPanel>
+                      <Path Grid.Column="4" Margin="0,0,14,0" Width="17" Height="15" Stretch="Uniform" Fill="#FFC53D" VerticalAlignment="Center"
+                              Data="M8,0 L16,14 L0,14 Z M7.2,4.8 L7.2,9.4 L8.8,9.4 L8.8,4.8 Z M7.2,10.8 L7.2,12.4 L8.8,12.4 L8.8,10.8 Z"
+                              ToolTip.Tip="{Binding Warning}" IsVisible="{Binding Warning, Converter={x:Static ObjectConverters.IsNotNull}}" />
+                      <Border Grid.Column="5" Margin="0,0,12,0" Background="{StaticResource DeckRaised}" BorderThickness="1" BorderBrush="{StaticResource DeckMuted}"
+                              CornerRadius="4" Padding="6,1" VerticalAlignment="Center" IsVisible="{Binding IsAfterGo}" ToolTip.Tip="Standby moves here after the next GO">
+                        <TextBlock Text="next" FontSize="11" />
+                      </Border>
                       <Border Grid.Column="3" Margin="0,0,8,0" Background="#33E0463F" CornerRadius="4" Padding="6,1" VerticalAlignment="Center" ToolTip.Tip="{Binding Error}"
                               IsVisible="{Binding Error, Converter={x:Static ObjectConverters.IsNotNull}}">
                         <TextBlock Text="failed" FontSize="11" Foreground="#F05A52" />
@@ -692,6 +708,10 @@
                       </StackPanel>
                     </Grid>
 
+                    <Border Background="#22FFC53D" CornerRadius="6" Padding="10,8" Margin="0,10,0,0"
+                            IsVisible="{Binding SelectedCue.Warning, Converter={x:Static ObjectConverters.IsNotNull}, FallbackValue=False}">
+                      <TextBlock Text="{Binding SelectedCue.Warning}" Foreground="#FFC53D" FontSize="12.5" TextWrapping="Wrap" />
+                    </Border>
                     <TextBlock Classes="label" Text="Category" />
                     <ItemsControl ItemsSource="{Binding Show.Categories}">
                       <ItemsControl.ItemsPanel>
@@ -777,6 +797,9 @@
                           <StackPanel Orientation="Horizontal" Spacing="8">
                             <ContentControl Content="{Binding}" ContentTemplate="{StaticResource KindBadge}" VerticalAlignment="Center" />
                             <TextBlock Text="{Binding DisplayName}" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" />
+                            <Path Width="17" Height="15" Stretch="Uniform" Fill="#FFC53D" VerticalAlignment="Center"
+                              Data="M8,0 L16,14 L0,14 Z M7.2,4.8 L7.2,9.4 L8.8,9.4 L8.8,4.8 Z M7.2,10.8 L7.2,12.4 L8.8,12.4 L8.8,10.8 Z"
+                              ToolTip.Tip="{Binding Warning}" IsVisible="{Binding Warning, Converter={x:Static ObjectConverters.IsNotNull}}" />
                           </StackPanel>
                         </DataTemplate>
                       </ListBox.ItemTemplate>
@@ -940,6 +963,15 @@
                   <TextBlock Classes="muted" FontSize="12" TextWrapping="Wrap" Margin="0,8,0,0"
                              Text="Passwords stay on this computer and are not saved in the show file." />
 
+                  <TextBlock Classes="section" Text="Plan for colleagues" />
+                  <TextBlock Classes="muted" FontSize="12" TextWrapping="Wrap" Margin="0,4,0,6"
+                             Text="A web page with what is on now, what is next and the whole plan. It opens on any phone on the same network and cannot control the show. Anyone with the address can read the names and notes of the items." />
+                  <ToggleSwitch OnContent="Shared" OffContent="Off" IsChecked="{Binding IsPlanShared}" />
+                  <Grid ColumnDefinitions="*,8,Auto" IsVisible="{Binding PlanUrl, Converter={x:Static ObjectConverters.IsNotNull}}">
+                    <TextBox Text="{Binding PlanUrl, Mode=OneWay}" IsReadOnly="True" />
+                    <Button Grid.Column="2" Content="Copy" MinHeight="34" Command="{Binding CopyPlanUrlCommand}" />
+                  </Grid>
+
                   <TextBlock Classes="section" Text="Panic" />
                   <TextBlock Classes="label" Text="Fade-out time (s)" />
                   <TextBox Text="{Binding Show.PanicFadeSeconds}" />
@@ -950,6 +982,24 @@
         </Border>
       </Grid>
     </Grid>
+
+    <!-- ===== Update popup. Its buttons MUST NOT take focus, so Space stays GO. ===== -->
+    <Border Grid.Row="2" Classes="card" ZIndex="5" Width="400" Padding="18" Margin="0,0,34,28" BorderBrush="{StaticResource DeckRunning}" BorderThickness="1"
+            HorizontalAlignment="Right" VerticalAlignment="Bottom" BoxShadow="{StaticResource DeckCardShadow}" IsVisible="{Binding ShowUpdate}">
+      <StackPanel Spacing="10">
+        <TextBlock Text="{Binding UpdateTitle}" FontSize="15" FontWeight="SemiBold" />
+        <ScrollViewer MaxHeight="160">
+          <TextBlock Classes="muted" FontSize="12.5" TextWrapping="Wrap" Text="{Binding NewVersion.Notes}" />
+        </ScrollViewer>
+        <TextBlock FontSize="12.5" TextWrapping="Wrap" Foreground="{StaticResource DeckStandby}" Text="{Binding UpdateMessage}"
+                   IsVisible="{Binding UpdateMessage, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
+        <StackPanel Orientation="Horizontal" Spacing="6">
+          <Button Classes="accent" Focusable="False" Content="Update and restart" Command="{Binding InstallUpdateCommand}" />
+          <Button Focusable="False" Content="Later" Command="{Binding LaterUpdateCommand}" />
+          <Button Classes="tool" Focusable="False" Content="Skip this version" Command="{Binding SkipUpdateCommand}" />
+        </StackPanel>
+      </StackPanel>
+    </Border>
 
     <!-- ===== Status bar ===== -->
     <Border Grid.Row="3" Background="{StaticResource DeckPanel}" BorderBrush="{StaticResource DeckLine}" BorderThickness="0,1,0,0" Padding="18,7">

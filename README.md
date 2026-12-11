@@ -97,6 +97,14 @@ Windows is the target. On macOS the app runs for editing and rehearsal: audio go
 
 The cue engine and file format have unit tests (`dotnet test`). The ATEM client is written against the public protocol and has not yet been tried on a real Television Studio HD; test it before a show.
 
+## Releases and updates
+
+- Every push to `main` is built and tested on Windows and macOS.
+- To publish a version, push a tag: `git tag v1.2.0 && git push origin v1.2.0`. The flow tests, builds both programs and creates the GitHub release.
+- CueDeck looks for a newer release when it starts, and on **File → Check for updates…**. The popup waits while something plays, and nothing installs until you press *Update and restart*. The download is checked against GitHub's checksum. The previous program stays next to the new one as `CueDeck.old` (`CueDeck.exe.old` on Windows).
+- Builds made by hand have no version and never ask.
+- The programs are not signed with a paid certificate, so Windows and macOS warn the first time you open a downloaded copy.
+
 ## Project layout
 
 - `src/CueDeck.Core`: cue model, engine, audio, OBS and ATEM clients, show files. No UI.
@@ -111,6 +119,9 @@ The cue engine and file format have unit tests (`dotnet test`). The ATEM client 
 - **Presets.** A preset is a set of actions that fire together, such as "standard background, clear screen". Build one on the *Presets* tab, or right-click a play-all group and choose *Save as preset*; *Replace identical groups* then swaps every group that does the same. The list holds one cue that points to the preset, so a change in the preset reaches every place that uses it. Type a name in braces in a scene, source, setlist, song number or cue number field, such as `{scene}`, and each cue asks for its own value. File paths do not take blanks.
 - **Restart and jump.** The *Playing* panel has restart, 10 seconds back and forward, and a bar to click for any point. It also lists films in the scene each OBS shows now, with the same controls and pause. *Play from a point* in the inspector starts an audio cue at a typed time. Nothing after the cue fires again.
 - **Playlist.** Plays every audio file in a folder, in name order or shuffled, once or in a loop, with next and previous track. The folder is read each time the cue starts. Packages carry the files.
+- **Warnings.** A yellow triangle marks a cue whose audio file, music folder, OBS scene or connection is missing, and the groups around it. Point at it, or select the cue, to read why. Scenes are checked only while that OBS is connected. QuickQ never answers, so CueDeck cannot tell whether the desk is there. The check runs every two seconds.
+- **What GO will do.** Rows the next GO plays have an amber outline, and the row where standby stops after it is tagged *next*. The standby panel says the same in words, also when the group is folded.
+- **Plan for colleagues.** Switch it on in the *Connections* tab and send the address. The page shows what is on now, what is next and the whole plan, on any phone on the same network. It is read-only and off by default. It listens on port 3791, so Windows MAY ask to allow CueDeck through the firewall.
 - **Categories and folding.** Give a cue or group a category to colour its rows; cues inside a group take the group's colour. The arrow on a group folds it. A folded group opens when standby moves into it.
 - **Stop all inside a group or preset** no longer stops the cues fired together with it.
 - **Older builds cannot open a show that uses presets or playlists.** Update CueDeck on every computer first.

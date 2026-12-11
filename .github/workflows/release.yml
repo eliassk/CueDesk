@@ -1,0 +1,58 @@
+name: Release
+
+# Push a tag such as v1.2.0 to publish that version. Running apps then offer the update.
+on:
+  push:
+    tags: ["v*.*.*"]
+
+permissions:
+  contents: read
+
+jobs:
+  package:
+    strategy:
+      matrix:
+        include:
+          - { os: windows-latest, rid: win-x64, file: CueDeck.exe, zip: CueDeck-win-x64.zip }
+          # The Mac build MUST run on a Mac: only there does the SDK sign the app, and macOS kills unsigned ones.
+          - { os: macos-latest, rid: osx-arm64, file: CueDeck, zip: CueDeck-macos-arm64.zip }
+    runs-on: ${{ matrix.os }}
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-dotnet@v6
+        with:
+          dotnet-version: 8.0.x
+      - run: dotnet test -c Release
+      - name: Publish
+        run: >
+          dotnet publish src/CueDeck.App -c Release -r ${{ matrix.rid }} --self-contained
+          -p:PublishSingleFile=true -p:IncludeNativeLibrariesForSelfExtract=true
+          -p:Version="${GITHUB_REF_NAME#v}" -o out
+      - name: Zip
+        working-directory: out
+        run: |
+          if [ "$RUNNER_OS" = "Windows" ]; then 7z a "../${{ matrix.zip }}" "${{ matrix.file }}"
+          else zip "../${{ matrix.zip }}" "${{ matrix.file }}"; fi
+      - uses: actions/upload-artifact@v7
+        with:
+          name: ${{ matrix.zip }}
+          path: ${{ matrix.zip }}
+          if-no-files-found: error
+
+  release:
+    needs: package
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v8
+        with:
+          path: files
+          merge-multiple: true
+      # One command creates the release with its files, so apps never see a release without them.
+      - run: gh release create "$GITHUB_REF_NAME" files/*.zip --repo "$GITHUB_REPOSITORY" --verify-tag --generate-notes --title "CueDeck ${GITHUB_REF_NAME#v}"
+        env:
+          GH_TOKEN: ${{ github.token }}

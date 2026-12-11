@@ -1,0 +1,82 @@
+<!DOCTYPE html>
+<html lang="pl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Plan</title>
+<style>
+  :root { color-scheme: dark; }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: #0f1115; color: #e8ebf2; font: 16px/1.4 system-ui, sans-serif; }
+  header { position: sticky; top: 0; background: #171a21; border-bottom: 1px solid #262b36; padding: 12px 16px; }
+  main, .bar { max-width: 760px; margin: 0 auto; }
+  h1 { font-size: 14px; font-weight: 600; color: #98a1b5; margin: 0 0 8px; }
+  .cards { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+  .card { background: #1f232c; border-radius: 10px; padding: 10px 12px; min-width: 0; }
+  .label { font-size: 12px; font-weight: 700; letter-spacing: .06em; }
+  .now .label { color: #3ddc8a; } .next .label { color: #f5b83d; }
+  .big { font-size: 18px; font-weight: 600; overflow-wrap: anywhere; }
+  .notes { font-size: 13px; color: #98a1b5; overflow-wrap: anywhere; white-space: pre-line; }
+  main { padding: 8px 16px 48px; }
+  h2 { font-size: 15px; margin: 22px 0 8px; }
+  li { list-style: none; display: flex; gap: 12px; padding: 9px 12px; margin: 4px 0; background: #171a21; border-radius: 8px; border-left: 5px solid var(--c, #262b36); scroll-margin: 190px; }
+  ul { margin: 0; padding: 0; }
+  li b { min-width: 40px; font-variant-numeric: tabular-nums; }
+  li div { min-width: 0; overflow-wrap: anywhere; }
+  li.isnow { background: #17382a; outline: 2px solid #3ddc8a; }
+  li.isnext { background: #332a14; outline: 2px solid #f5b83d; }
+  #lost { display: none; background: #7a2420; padding: 8px 16px; text-align: center; }
+  .offline #lost { display: block; }
+  @media (max-width: 480px) { .big { font-size: 16px; } }
+</style>
+</head>
+<body>
+<header><div id="lost" role="status"></div><div class="bar"><h1 id="show"></h1><div class="cards">
+  <div class="card now"><div class="label" id="lnow"></div><div class="big" id="now"></div><div class="notes" id="nownotes"></div></div>
+  <div class="card next"><div class="label" id="lnext"></div><div class="big" id="next"></div><div class="notes" id="nextnotes"></div></div>
+</div></div></header>
+<main id="plan"></main>
+<script>
+const pl = navigator.language.toLowerCase().startsWith('pl');
+const t = pl ? { now: 'TERAZ', next: 'NASTĘPNE', lost: 'Brak połączenia. Plan może być nieaktualny.', before: 'Jeszcze nie zaczęliśmy', end: 'Koniec' }
+             : { now: 'NOW', next: 'NEXT', lost: 'Connection lost. The plan may be out of date.', before: 'Not started yet', end: 'The end' };
+document.documentElement.lang = pl ? 'pl' : 'en';
+const $ = id => document.getElementById(id);
+$('lnow').textContent = t.now; $('lnext').textContent = t.next; $('lost').textContent = t.lost;
+let last = '', lastNow = null;
+// Text from the show goes in as text only, never as HTML.
+const el = (tag, text, cls) => { const e = document.createElement(tag); if (text) e.textContent = text; if (cls) e.className = cls; return e; };
+function draw(s) {
+  document.title = s.title; $('show').textContent = s.title;
+  $('now').textContent = s.now ? s.now.name : t.before; $('nownotes').textContent = s.now ? s.now.notes : '';
+  $('next').textContent = s.next ? s.next.name : t.end; $('nextnotes').textContent = s.next ? s.next.notes : '';
+  const plan = $('plan'); plan.replaceChildren();
+  for (const sec of s.sections) {
+    if (sec.name) plan.append(el('h2', sec.name));
+    const ul = el('ul');
+    for (const i of sec.items) {
+      const li = el('li', '', i.isNow ? 'isnow' : i.isNext ? 'isnext' : '');
+      if (i.color) li.style.setProperty('--c', i.color);
+      const d = el('div'); d.append(el('div', i.name)); if (i.notes) d.append(el('div', i.notes, 'notes'));
+      li.append(el('b', i.number), d); ul.append(li);
+    }
+    plan.append(ul);
+  }
+  const now = s.now ? s.now.number : null;
+  // Follow the show only when it moves on, so reading ahead is not interrupted.
+  if (now !== lastNow) { lastNow = now; document.querySelector('.isnow')?.scrollIntoView({ block: 'center' }); }
+}
+async function tick() {
+  try {
+    const r = await fetch(location.pathname.replace(/\/$/, '') + '/state', { cache: 'no-store', signal: AbortSignal.timeout(4000) });
+    if (!r.ok) throw 0;
+    const text = await r.text();
+    document.body.classList.remove('offline');
+    if (text !== last) { last = text; draw(JSON.parse(text)); }
+  } catch { document.body.classList.add('offline'); }
+  setTimeout(tick, 1000);
+}
+tick();
+</script>
+</body>
+</html>

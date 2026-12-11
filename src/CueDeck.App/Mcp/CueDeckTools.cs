@@ -308,6 +308,7 @@ public sealed class CueDeckTools(MainViewModel vm)
         node["displayName"] = c.DisplayName;
         node["state"] = c.State.ToString();
         if (c.Error is not null) node["error"] = c.Error;
+        if (c.Warning is not null) node["warning"] = c.Warning;
         if (c is TargetedCue { Target: { } target }) { node.Remove("targetId"); node["targetNumber"] = target.Number; }
         node.Remove("categoryId");
         if (c.Category is not null) node["category"] = c.Category.Name;

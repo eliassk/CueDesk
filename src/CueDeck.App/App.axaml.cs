@@ -33,6 +33,9 @@ public partial class App : Application
                 _ = mcp.DisposeAsync().AsTask();
             };
             _ = StartMcpAsync(mcp, vm);
+            vm.ResumePlanPage();
+            vm.CloseApp = () => desktop.TryShutdown();
+            _ = vm.LookForUpdateAsync();
             if (desktop.Args is [var path, ..]) _ = vm.OpenPathAsync(path);
         }
 

@@ -150,8 +150,10 @@ public sealed partial class ObsClient : ObservableObject, IAsyncDisposable
 
     private async Task PollMediaAsync(CancellationToken ct)
     {
-        while (!ct.IsCancellationRequested)
+        for (var round = 1; !ct.IsCancellationRequested; round++)
         {
+            // Scenes can be added or renamed in OBS at any time.
+            if (round % 6 == 0) await RefreshScenesAsync();
             try
             {
                 var scene = (await RequestAsync("GetCurrentProgramScene", null, ct))?["currentProgramSceneName"]?.GetValue<string>();
@@ -211,7 +213,10 @@ public sealed partial class ObsClient : ObservableObject, IAsyncDisposable
         {
             var r = await RequestAsync("GetSceneList");
             var scenes = r?["scenes"]?.AsArray().Select(s => s!["sceneName"]!.GetValue<string>()).Reverse().ToList() ?? [];
-            Ui.Post(() => Scenes = scenes);
+            Ui.Post(() =>
+            {
+                if (!Scenes.SequenceEqual(scenes)) Scenes = scenes;
+            });
         }
         catch (Exception ex)
         {

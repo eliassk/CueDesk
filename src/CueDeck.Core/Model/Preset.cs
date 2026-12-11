@@ -103,6 +103,21 @@ public static partial class PresetExpander
         return found;
     }
 
+    /// <summary>The text with the cue's values in its blanks. Null when a value is empty; its name is in <paramref name="blank"/>.</summary>
+    public static string? Fill(string text, PresetCue cue, out string? blank)
+    {
+        string? empty = null;
+        var filled = BlankPattern().Replace(text, m =>
+        {
+            var name = m.Groups[1].Value;
+            var value = cue.Values.FirstOrDefault(v => v.Name == name)?.Value;
+            if (string.IsNullOrWhiteSpace(value)) empty ??= name;
+            return value ?? "";
+        });
+        blank = empty;
+        return empty is null ? filled : null;
+    }
+
     /// <summary>True when the cues hold a preset cue, which presets MUST NOT contain.</summary>
     public static bool HasNestedPreset(IEnumerable<Cue> cues) => Show.Walk(cues).Any(c => c is PresetCue);
 
@@ -115,12 +130,7 @@ public static partial class PresetExpander
         var preset = cue.Preset ?? throw new InvalidOperationException("Its preset no longer exists. Pick another one.");
         if (HasNestedPreset(preset.Cues)) throw new InvalidOperationException("A preset cannot contain another preset.");
 
-        var copies = Copy(preset.Cues, text => BlankPattern().Replace(text, m =>
-        {
-            var name = m.Groups[1].Value;
-            var value = cue.Values.FirstOrDefault(v => v.Name == name)?.Value;
-            return string.IsNullOrWhiteSpace(value) ? throw new InvalidOperationException($"Fill in \"{name}\".") : value;
-        }));
+        var copies = Copy(preset.Cues, text => Fill(text, cue, out var blank) ?? throw new InvalidOperationException($"Fill in \"{blank}\"."));
 
         var all = Show.Walk(copies).ToList();
         foreach (var t in all.OfType<TargetedCue>())

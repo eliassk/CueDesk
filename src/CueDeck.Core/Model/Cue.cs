@@ -59,6 +59,15 @@ public abstract partial class Cue : ObservableObject
     [ObservableProperty][property: JsonIgnore] private int _depth;
     [ObservableProperty][property: JsonIgnore] private bool _isStandby;
 
+    /// <summary>True when the next GO plays this cue.</summary>
+    [ObservableProperty][property: JsonIgnore] private bool _playsOnGo;
+
+    /// <summary>True when standby moves here after the next GO.</summary>
+    [ObservableProperty][property: JsonIgnore] private bool _isAfterGo;
+
+    /// <summary>Why this cue would fail if it fired now, or null.</summary>
+    [ObservableProperty][property: JsonIgnore] private string? _warning;
+
     /// <summary>Title of the track a playlist plays now.</summary>
     [ObservableProperty][property: JsonIgnore] private string? _nowPlaying;
 

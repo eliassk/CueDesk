@@ -21,6 +21,117 @@ public sealed partial class MainViewModel
         return path;
     }
 
+    // ---- What the next GO does ----
+
+    /// <summary>Plain words for the standby panel: what Space plays, and where standby goes after it.</summary>
+    [ObservableProperty] private string _goPlays = "";
+    [ObservableProperty] private string _goThen = "";
+
+    private void ShowNextGo()
+    {
+        var fired = SelectedCue is null ? [] : Engine.CuesOnGo(SelectedCue);
+        var next = SelectedCue is null ? null : Engine.NextAfterGo(SelectedCue, _allRows);
+        var marked = fired.SelectMany(c => Show.Walk([c])).ToHashSet();
+        foreach (var c in _allRows)
+        {
+            c.PlaysOnGo = marked.Contains(c);
+            c.IsAfterGo = c == next;
+        }
+
+        static string Label(Cue c) => c is GroupCue { Children.Count: > 0 } g
+            ? $"{c.Number} {c.DisplayName} ({g.Children.Count} at once)" : $"{c.Number} {c.DisplayName}";
+        GoPlays = SelectedCue is null ? "" : "Space plays: " + string.Join("  ·  ", fired.Select(Label));
+        GoThen = SelectedCue is null ? "" : next is null ? "Then: end of the list" : $"Then waits at: {next.Number} {next.DisplayName}";
+    }
+
+    // ---- Plan page for colleagues ----
+
+    /// <summary>Cue of the last GO. Cues played from their row button do not move the plan.</summary>
+    public Cue? LastFired { get; private set; }
+
+    private Plan.PlanHost? _plan;
+
+    /// <summary>The page's address while it is on, else null.</summary>
+    [ObservableProperty] private string? _planUrl;
+    [ObservableProperty] private bool _isPlanShared;
+
+    /// <summary>Turns the page on again after a restart, so a link already sent keeps working.</summary>
+    public void ResumePlanPage()
+    {
+        _plan = new Plan.PlanHost(this);
+        if (_plan.WasEnabled) IsPlanShared = true;
+    }
+
+    async partial void OnIsPlanSharedChanged(bool value)
+    {
+        if (_plan is null) return;
+        try
+        {
+            if (value)
+            {
+                await _plan.StartAsync();
+                PlanUrl = _plan.Url;
+            }
+            else
+            {
+                await _plan.StopAsync();
+                PlanUrl = null;
+            }
+        }
+        catch (Exception ex)
+        {
+            PlanUrl = null;
+            StatusText = $"Could not share the plan: {ex.Message}";
+        }
+    }
+
+    [RelayCommand]
+    private async Task CopyPlanUrl()
+    {
+        if (PlanUrl is null || _top?.Clipboard is not { } clipboard) return;
+        await clipboard.SetTextAsync(PlanUrl);
+        StatusText = "Copied the plan address";
+    }
+
+    // ---- Warnings ----
+
+    private bool _checking;
+
+    private async Task CheckShowAsync()
+    {
+        // A slow network drive MUST NOT stack up checks.
+        if (_checking) return;
+        _checking = true;
+        // Edits to continue and group modes change what GO plays.
+        ShowNextGo();
+        try
+        {
+            var show = Show;
+            var paths = ShowCheck.Paths(show);
+            var bad = await Task.Run(() => ShowCheck.Probe(paths));
+            if (show != Show) return;
+            ShowCheck.Apply(show, bad, name =>
+                Connections.Obs.FirstOrDefault(o => o.Name == name) is { Status: LinkStatus.Connected, Scenes.Count: > 0 } obs ? obs.Scenes : null,
+                OfflineLinks());
+        }
+        catch (Exception ex)
+        {
+            StatusText = $"Could not check the show: {ex.Message}";
+        }
+        finally
+        {
+            _checking = false;
+        }
+    }
+
+    // Planning mode disconnects everything on purpose. QuickQ never answers, so its state is unknown.
+    private HashSet<string> OfflineLinks() => IsPlanning ? [] :
+    [
+        .. Connections.Obs.Where(c => c.Status != LinkStatus.Connected).Select(c => c.Name),
+        .. Connections.Atem.Where(c => c.Status != LinkStatus.Connected).Select(c => c.Name),
+        .. Connections.Songs.Where(c => c.Status != LinkStatus.Connected).Select(c => c.Name),
+    ];
+
     // ---- Folding ----
 
     // Rows change in place here: clearing the list would drop the selection.

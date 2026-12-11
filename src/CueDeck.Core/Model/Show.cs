@@ -26,7 +26,8 @@ public sealed class Show
     /// <summary>The cue list plus the actions inside presets. Use it for media files and targets.</summary>
     public IEnumerable<Cue> AllCuesAndPresets() => AllCues().Concat(Presets.SelectMany(p => Walk(p.Cues)));
 
-    internal static IEnumerable<Cue> Walk(IEnumerable<Cue> cues)
+    /// <summary>The cues and everything inside their groups, in list order.</summary>
+    public static IEnumerable<Cue> Walk(IEnumerable<Cue> cues)
     {
         foreach (var c in cues)
         {
