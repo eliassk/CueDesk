@@ -101,6 +101,7 @@ The cue engine and file format have unit tests (`dotnet test`). The ATEM client 
 
 - Every push to `main` is built and tested on Windows and macOS.
 - To publish a version, push a tag: `git tag v1.2.0 && git push origin v1.2.0`. The flow tests, builds both programs and creates the GitHub release.
+- The Mac program is signed and checked by Apple when these repository secrets are set: `MAC_CERT_P12_BASE64` (Developer ID Application certificate as `.p12`, then `base64 -i cert.p12`), `MAC_CERT_PASSWORD`, `APPLE_ID`, `APPLE_APP_SPECIFIC_PASSWORD` and `APPLE_TEAM_ID`. Without them macOS warns about it. Run the *Release* flow by hand to test signing without publishing.
 - CueDeck looks for a newer release when it starts, and on **File → Check for updates…**. The popup waits while something plays, and nothing installs until you press *Update and restart*. The download is checked against GitHub's checksum. The previous program stays next to the new one as `CueDeck.old` (`CueDeck.exe.old` on Windows).
 - Builds made by hand have no version and never ask.
 - The programs are not signed with a paid certificate, so Windows and macOS warn the first time you open a downloaded copy.

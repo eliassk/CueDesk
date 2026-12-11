@@ -4,6 +4,8 @@ name: Release
 on:
   push:
     tags: ["v*.*.*"]
+  # A manual run builds, signs and tests the programs, and publishes nothing.
+  workflow_dispatch:
 
 permissions:
   contents: read
@@ -28,14 +30,67 @@ jobs:
       - run: dotnet test -c Release
       - name: Publish
         run: >
-          dotnet publish src/CueDeck.App -c Release -r ${{ matrix.rid }} --self-contained
+          VERSION="${VERSION#v}" && dotnet publish src/CueDeck.App -c Release -r ${{ matrix.rid }} --self-contained
           -p:PublishSingleFile=true -p:IncludeNativeLibrariesForSelfExtract=true
-          -p:Version="${GITHUB_REF_NAME#v}" -o out
+          -p:Version="$VERSION" -o out
+        env:
+          VERSION: ${{ github.ref_type == 'tag' && github.ref_name || 'v0.0.0' }}
+      # Without the certificate the program gets the same settings and a local signature, so the test below still counts.
+      - name: Sign the Mac program
+        if: runner.os == 'macOS'
+        env:
+          CERT: ${{ secrets.MAC_CERT_P12_BASE64 }}
+          CERT_PASSWORD: ${{ secrets.MAC_CERT_PASSWORD }}
+        run: |
+          identity="-"; stamp="--timestamp=none"
+          if [ -n "$CERT" ]; then
+            chain="$RUNNER_TEMP/sign.keychain-db"; key="$(uuidgen)"
+            echo "$CERT" | base64 --decode > "$RUNNER_TEMP/cert.p12"
+            security create-keychain -p "$key" "$chain"
+            security set-keychain-settings -lut 3600 "$chain"
+            security unlock-keychain -p "$key" "$chain"
+            security import "$RUNNER_TEMP/cert.p12" -k "$chain" -P "$CERT_PASSWORD" -T /usr/bin/codesign
+            rm "$RUNNER_TEMP/cert.p12"
+            security set-key-partition-list -S apple-tool:,apple: -s -k "$key" "$chain" > /dev/null
+            security list-keychains -d user -s "$chain" login.keychain-db
+            identity="$(security find-identity -v -p codesigning "$chain" | awk '/Developer ID Application/ { print $2; exit }')"
+            [ -n "$identity" ] || { echo "The certificate is not a Developer ID Application one"; exit 1; }
+            stamp="--timestamp"
+          else
+            echo "::warning::No certificate is set, so macOS will warn about this program"
+          fi
+          codesign --force --options runtime $stamp --entitlements build/CueDeck.entitlements --identifier com.koach.cuedeck --sign "$identity" out/CueDeck
+          codesign --verify --strict --verbose=2 out/CueDeck
+      # The hardened runtime can stop .NET or its libraries, and only a real start shows that.
+      - name: Start the Mac program
+        if: runner.os == 'macOS'
+        run: |
+          out/CueDeck > start.log 2>&1 &
+          pid=$!
+          for i in $(seq 30); do
+            sleep 1
+            kill -0 $pid 2>/dev/null || { echo "CueDeck closed"; cat start.log; exit 1; }
+            # Any answer will do: it means the window and the server are up.
+            if curl -s -o /dev/null http://127.0.0.1:3790/mcp; then echo "CueDeck runs"; kill $pid; exit 0; fi
+          done
+          echo "CueDeck did not answer"; cat start.log; exit 1
       - name: Zip
         working-directory: out
         run: |
           if [ "$RUNNER_OS" = "Windows" ]; then 7z a "../${{ matrix.zip }}" "${{ matrix.file }}"
           else zip "../${{ matrix.zip }}" "${{ matrix.file }}"; fi
+      - name: Have Apple check the Mac program
+        if: runner.os == 'macOS'
+        env:
+          CERT: ${{ secrets.MAC_CERT_P12_BASE64 }}
+          APPLE_ID: ${{ secrets.APPLE_ID }}
+          APPLE_PASSWORD: ${{ secrets.APPLE_APP_SPECIFIC_PASSWORD }}
+          APPLE_TEAM: ${{ secrets.APPLE_TEAM_ID }}
+        run: |
+          if [ -z "$CERT" ]; then echo "Not signed, so there is nothing to check"; exit 0; fi
+          # A rejected program MUST stop the release.
+          xcrun notarytool submit "${{ matrix.zip }}" --apple-id "$APPLE_ID" --password "$APPLE_PASSWORD" --team-id "$APPLE_TEAM" --wait --timeout 30m | tee notary.log
+          grep -q "status: Accepted" notary.log
       - uses: actions/upload-artifact@v7
         with:
           name: ${{ matrix.zip }}
@@ -44,6 +99,7 @@ jobs:
 
   release:
     needs: package
+    if: github.ref_type == 'tag'
     runs-on: ubuntu-latest
     permissions:
       contents: write
