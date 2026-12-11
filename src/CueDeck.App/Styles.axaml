@@ -135,6 +135,18 @@
   <Style Selector="Button.tool:pointerover /template/ ContentPresenter">
     <Setter Property="Background" Value="{StaticResource DeckRaised}" />
   </Style>
+  <!-- Toggles that open a row. Open is a raised grey, not the theme's accent. -->
+  <Style Selector="ToggleButton.tool">
+    <Setter Property="Background" Value="Transparent" />
+    <Setter Property="BorderThickness" Value="0" />
+    <Setter Property="Padding" Value="10,6" />
+    <Setter Property="CornerRadius" Value="6" />
+    <Setter Property="FontSize" Value="13" />
+  </Style>
+  <Style Selector="ToggleButton.tool:pointerover /template/ ContentPresenter, ToggleButton.tool:pressed /template/ ContentPresenter, ToggleButton.tool:checked /template/ ContentPresenter, ToggleButton.tool:checked:pointerover /template/ ContentPresenter, ToggleButton.tool:checked:pressed /template/ ContentPresenter">
+    <Setter Property="Background" Value="{StaticResource DeckRaised}" />
+    <Setter Property="Foreground" Value="{StaticResource DeckText}" />
+  </Style>
   <Style Selector="Button.mini">
     <Setter Property="Background" Value="Transparent" />
     <Setter Property="BorderThickness" Value="0" />

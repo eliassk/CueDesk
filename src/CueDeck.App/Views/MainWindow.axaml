@@ -599,8 +599,13 @@
             </WrapPanel>
             <StackPanel Grid.Row="2" Grid.ColumnSpan="2" Orientation="Horizontal" Spacing="6" Margin="0,6,0,0"
                         IsVisible="{Binding FixCount, Converter={x:Static StringConverters.IsNotNullOrEmpty}}">
-              <ToggleButton Classes="tool" Content="{Binding FixCount}" Foreground="#FFC53D" Focusable="False" IsChecked="{Binding IsFixOpen}"
-                            ToolTip.Tip="List what is missing in this view" />
+              <ToggleButton Classes="tool" Focusable="False" IsChecked="{Binding IsFixOpen}" ToolTip.Tip="List what is missing in this view">
+                <StackPanel Orientation="Horizontal" Spacing="8">
+                  <Path Width="16" Height="14" Stretch="Uniform" Fill="#FFC53D" VerticalAlignment="Center"
+                        Data="M8,0 L16,14 L0,14 Z M7.2,4.8 L7.2,9.4 L8.8,9.4 L8.8,4.8 Z M7.2,10.8 L7.2,12.4 L8.8,12.4 L8.8,10.8 Z" />
+                  <TextBlock Text="{Binding FixCount}" Foreground="#FFC53D" FontWeight="SemiBold" VerticalAlignment="Center" />
+                </StackPanel>
+              </ToggleButton>
               <Button Classes="tool" Content="‹ Previous" Focusable="False" Command="{Binding FixPreviousCommand}" IsVisible="{Binding IsFixOpen}" />
               <Button Classes="tool" Content="Next ›" Focusable="False" Command="{Binding FixNextCommand}" IsVisible="{Binding IsFixOpen}" />
               <TextBlock Classes="muted" VerticalAlignment="Center" Text="{Binding FixPosition}" IsVisible="{Binding IsFixOpen}" />

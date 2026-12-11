@@ -26,7 +26,7 @@ public sealed partial class MainViewModel
         if (!now.SequenceEqual(Problems)) Sync(Problems, now);
         var bad = now.SelectMany(p => p.Cues).ToHashSet();
         _toFix = _allRows.Where(bad.Contains).ToList();
-        FixCount = _toFix.Count == 0 ? "" : $"⚠  {_toFix.Count} to fix";
+        FixCount = _toFix.Count == 0 ? "" : $"{_toFix.Count} to fix";
         if (_toFix.Count == 0) IsFixOpen = false;
         ShowFixPosition();
     }
