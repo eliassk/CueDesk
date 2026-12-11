@@ -16,6 +16,7 @@ public sealed class Show
     public ObservableCollection<LightConnectionConfig> LightConnections { get; set; } = [];
     public ObservableCollection<Preset> Presets { get; set; } = [];
     public ObservableCollection<Category> Categories { get; set; } = new(Category.Defaults());
+    public ObservableCollection<RunPlan> Plans { get; set; } = [];
     public double PanicFadeSeconds { get; set; } = 1.5;
 
     /// <summary>Folder of the show file. Relative media paths resolve against it.</summary>

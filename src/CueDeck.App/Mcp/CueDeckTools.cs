@@ -43,6 +43,8 @@ public sealed class CueDeckTools(MainViewModel vm)
             ["path"] = vm.ShowPath,
             ["standby"] = vm.SelectedCue?.Number,
             ["cues"] = cues,
+            ["openPlan"] = vm.ActivePlan?.Name,
+            ["plans"] = new JsonArray(vm.Show.Plans.Select(DescribePlan).ToArray()),
             ["presets"] = new JsonArray(vm.Show.Presets.Select(DescribePreset).ToArray()),
             ["categories"] = new JsonArray(vm.Show.Categories.Select(c => (JsonNode)new JsonObject { ["name"] = c.Name, ["color"] = c.Color }).ToArray()),
             ["obs"] = new JsonArray(vm.Connections.Obs.Select(o => (JsonNode)new JsonObject
@@ -196,6 +198,38 @@ public sealed class CueDeckTools(MainViewModel vm)
         return $"Saved category {category.Name}.";
     });
 
+    [McpServerTool(Name = "save_plan"), Description("Creates a plan, such as a rehearsal, or replaces the one with this name. A plan is another running order over the show's own cues; it copies nothing.")]
+    public Task<string> SavePlan(
+        [Description("Plan name.")] string name,
+        [Description("Lines in order, as a JSON array. Item: {\"name\":\"Band\",\"time\":\"16:10–16:30\",\"notes\":\"\",\"cues\":[\"4.2\"]}, where cues are cue numbers and may be left out. Heading: {\"heading\":\"Children\"}.")] JsonArray items) => Edit(() =>
+    {
+        var entries = items.OfType<JsonObject>().Select(i => i["heading"] is { } h
+            ? new PlanEntry { IsHeading = true, Name = h.ToString() }
+            : new PlanEntry
+            {
+                Name = i["name"]?.ToString() ?? "", PlannedTime = i["time"]?.ToString() ?? "", Notes = i["notes"]?.ToString() ?? "",
+                Cues = (i["cues"] as JsonArray ?? []).Select(n => (Find(n!.ToString()) ?? throw new ArgumentException($"No cue numbered {n}.")).Id).ToList(),
+            }).ToList();
+        // A group brings the cues inside it, so those count as well.
+        var all = Show.Walk(entries.SelectMany(e => e.Cues).Select(id => vm.Show.Find(id)!)).ToList();
+        if (all.Distinct().Count() != all.Count) throw new ArgumentException("A cue can be in a plan only once, alone or inside its group.");
+        var plan = vm.Show.Plans.FirstOrDefault(p => p.Name.Equals(name, StringComparison.OrdinalIgnoreCase));
+        if (plan is null) vm.Show.Plans.Add(plan = new RunPlan { Name = name });
+        plan.Entries.Clear();
+        foreach (var e in entries) plan.Entries.Add(e);
+        vm.StructureChanged();
+        return DescribePlan(plan).ToJsonString(Pretty);
+    });
+
+    [McpServerTool(Name = "open_plan"), Description("Shows a plan in the cue list. Leave the name empty for the full show. Timing starts again.")]
+    public Task<string> OpenPlan([Description("Plan name, or empty.")] string name = "") => OnUi(() =>
+    {
+        if (vm.IsLocked) throw new InvalidOperationException("The show is locked. The operator MUST unlock it in CueDeck first.");
+        vm.OpenPlan(name.Length == 0 ? null : vm.Show.Plans.FirstOrDefault(p => p.Name.Equals(name, StringComparison.OrdinalIgnoreCase))
+            ?? throw new ArgumentException($"No plan named {name}."));
+        return name.Length == 0 ? "The full show is open." : $"{name} is open.";
+    });
+
     [McpServerTool(Name = "jump"), Description("Moves a playing audio cue to a time. 0 restarts it. A cue that is not playing starts from that time.")]
     public Task<string> Jump(
         [Description("Cue number.")] string number,
@@ -227,7 +261,7 @@ public sealed class CueDeckTools(MainViewModel vm)
     public Task<string> Go([Description("Cue number to put on standby and fire.")] string? number = null) => OnUi(() =>
     {
         if (vm.IsPlanning) throw new InvalidOperationException("CueDeck is in planning mode; GO is off.");
-        if (number is not null) vm.SelectedCue = Find(number) ?? throw new ArgumentException($"No cue numbered {number}.");
+        if (number is not null) vm.StandBy(Find(number) ?? throw new ArgumentException($"No cue numbered {number}."));
         var fired = vm.SelectedCue?.Number ?? throw new InvalidOperationException("No cue on standby.");
         vm.GoCommand.Execute(null);
         return $"Fired cue {fired}.";
@@ -285,6 +319,16 @@ public sealed class CueDeckTools(MainViewModel vm)
                    ?? throw new ArgumentException($"No category named {name}. Create it with save_category.")).Id.ToString();
         }
     }
+
+    private JsonNode DescribePlan(RunPlan p) => new JsonObject
+    {
+        ["name"] = p.Name,
+        ["items"] = new JsonArray(p.Entries.Select(e => (JsonNode)(e.IsHeading ? new JsonObject { ["heading"] = e.Name } : new JsonObject
+        {
+            ["name"] = e.Name, ["time"] = e.PlannedTime, ["notes"] = e.Notes,
+            ["cues"] = new JsonArray(e.Cues.Select(id => (JsonNode?)vm.Show.Find(id)?.Number).ToArray()),
+        })).ToArray()),
+    };
 
     private static JsonNode DescribePreset(Preset p) => new JsonObject
     {

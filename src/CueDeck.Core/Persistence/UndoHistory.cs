@@ -11,10 +11,10 @@ public sealed class UndoHistory
     private readonly List<string> _redo = [];
     private string _now = "";
 
-    /// <summary>What undo covers: cues, presets and categories. Connections belong to the place, so they stay.</summary>
+    /// <summary>What undo covers: cues, presets, categories and plans. Connections belong to the place, so they stay.</summary>
     public static string TextOf(Show show) => ShowFile.Serialize(new Show
     {
-        Name = show.Name, Cues = show.Cues, Presets = show.Presets, Categories = show.Categories, PanicFadeSeconds = show.PanicFadeSeconds,
+        Name = show.Name, Cues = show.Cues, Presets = show.Presets, Categories = show.Categories, Plans = show.Plans, PanicFadeSeconds = show.PanicFadeSeconds,
     });
 
     public void Reset(string text)
@@ -73,6 +73,7 @@ public sealed class UndoHistory
         show.PanicFadeSeconds = back.PanicFadeSeconds;
         Replace(show.Categories, back.Categories);
         Replace(show.Presets, back.Presets);
+        Replace(show.Plans, back.Plans);
         Replace(show.Cues, back.Cues);
     }
 

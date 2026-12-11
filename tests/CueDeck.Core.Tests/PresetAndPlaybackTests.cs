@@ -392,6 +392,51 @@ public class PresetAndPlaybackTests
     }
 
     [Fact]
+    public void A_pasted_plan_becomes_headings_and_timed_items()
+    {
+        var plan = RunPlan.FromText("REHEARSAL \nFRIDAY 11.12.2026\n\n16:00 - get in band\n16:10-16:30 - sound\n\nChildren \n\n17:00 Medley \n17.30 poems");
+        Assert.Equal("REHEARSAL · FRIDAY 11.12.2026", plan.Name);
+        Assert.Equal(["16:00", "16:10–16:30", "", "17:00", "17:30"], plan.Entries.Select(e => e.PlannedTime));
+        Assert.Equal(["get in band", "sound", "Children", "Medley", "poems"], plan.Entries.Select(e => e.Name));
+        Assert.True(plan.Entries[2].IsHeading);
+    }
+
+    [Fact]
+    public void A_plan_shows_the_real_cues_in_its_own_order()
+    {
+        var a = new GroupCue { Name = "A", Mode = GroupMode.StepThrough, Children = { new MemoCue(), new MemoCue() } };
+        var b = new MemoCue { Name = "B" };
+        var show = new Show { Cues = { new GroupCue { Mode = GroupMode.StepThrough, Children = { a, b } } } };
+        show.Renumber();
+        var plan = RunPlan.FromText("Rehearsal\n16:00 band\nChildren\n17:00 first\n17:30 second");
+        plan.Place(b.Id, plan.Entries[2], 0);
+        plan.Place(a.Id, plan.Entries[3], 0);
+        show.Plans.Add(plan);
+
+        show = ShowFile.Deserialize(ShowFile.Serialize(show), null);
+        plan = show.Plans[0];
+        var view = plan.View(show);
+        Assert.Equal(["Rehearsal", "Children"], view.Cues.Select(c => c.Name));
+        Assert.Same(show.Find(b.Id), view.AllCues().First(c => c.Name == "B"));
+        Assert.Equal(["P1", "P2", "P3"], PlanView.Items(view).Select(c => c.Number));
+        Assert.Equal("second", PlanView.ItemOf(view, ((GroupCue)show.Find(a.Id)!).Children[1])!.Name);
+        Assert.Equal("first", PlanView.Build(view, show.Find(b.Id), null).Now!.Name);
+
+        // Typing in a line changes the plan. Placing a cue again moves it.
+        PlanView.Items(view)[0].PlannedTime = "16:05";
+        Assert.Equal("16:05", plan.Entries[0].PlannedTime);
+        plan.Place(b.Id, plan.Entries[3], 1);
+        Assert.Empty(plan.Entries[2].Cues);
+        Assert.Equal([a.Id, b.Id], plan.Entries[3].Cues);
+        plan.Place(a.Id, plan.Entries[3], 2);
+        Assert.Equal([b.Id, a.Id], plan.Entries[3].Cues);
+
+        // A cue deleted from the show just leaves the plan.
+        ((GroupCue)show.Cues[0]).Children.RemoveAt(1);
+        Assert.Null(plan.View(show).Find(b.Id));
+    }
+
+    [Fact]
     public void Identical_groups_match_a_preset()
     {
         GroupCue Group(string scene) => new() { Children = { new ObsCue { SceneName = scene, Number = scene }, new SongCue { Action = SongAction.Clear } } };

@@ -186,10 +186,10 @@
 
   <!-- Inspector tabs: calmer headers. -->
   <Style Selector="TabItem">
-    <Setter Property="FontSize" Value="13.5" />
+    <Setter Property="FontSize" Value="13" />
     <Setter Property="FontWeight" Value="SemiBold" />
     <Setter Property="MinHeight" Value="40" />
-    <Setter Property="Padding" Value="4,0,14,0" />
+    <Setter Property="Padding" Value="4,0,8,0" />
   </Style>
 
   <!-- Sidebar: each subject sits in its own box. -->

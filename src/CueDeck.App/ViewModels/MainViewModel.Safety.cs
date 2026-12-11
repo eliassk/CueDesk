@@ -54,16 +54,16 @@ public sealed partial class MainViewModel
             return;
         }
         var standby = SelectedCue?.Id;
-        var fired = LastFired?.Id;
         var preset = SelectedPreset?.Id;
+        var plan = SelectedPlan?.Id;
         SelectedCue = null;
         SelectedPreset = null;
+        SelectedPlan = null;
         UndoHistory.Restore(Show, text);
-        LastFired = fired is { } f ? Show.Find(f) : null;
-        Schedule.Rebind(Show);
         Changed();
-        if (standby is { } s && Show.Find(s) is { } cue) SelectedCue = cue;
+        if (standby is { } s && View.Find(s) is { } cue) SelectedCue = cue;
         SelectedPreset = Show.Presets.FirstOrDefault(p => p.Id == preset);
+        SelectedPlan = Show.Plans.FirstOrDefault(p => p.Id == plan);
         StatusText = done;
     }
 }

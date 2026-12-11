@@ -16,7 +16,7 @@ public sealed partial class MainViewModel
     private List<GroupCue> Ancestors(Cue cue)
     {
         var path = new List<GroupCue>();
-        for (var at = cue; Show.AllCues().OfType<GroupCue>().FirstOrDefault(g => g.Children.Contains(at)) is { } parent; at = parent)
+        for (var at = cue; View.AllCues().OfType<GroupCue>().FirstOrDefault(g => g.Children.Contains(at)) is { } parent; at = parent)
             path.Insert(0, parent);
         return path;
     }
@@ -29,10 +29,10 @@ public sealed partial class MainViewModel
 
     private void ShowNextGo()
     {
-        var fired = SelectedCue is null ? [] : Engine.CuesOnGo(SelectedCue);
-        var next = SelectedCue is null ? null : Engine.NextAfterGo(SelectedCue, _allRows);
+        var fired = SelectedCue is null or PlanItemCue ? [] : Engine.CuesOnGo(SelectedCue);
+        var next = SelectedCue is null ? null : NextStandby(SelectedCue);
         var marked = fired.SelectMany(c => Show.Walk([c])).ToHashSet();
-        foreach (var c in _allRows)
+        foreach (var c in _allRows.Union(Show.AllCues()))
         {
             c.PlaysOnGo = marked.Contains(c);
             c.IsAfterGo = c == next;
@@ -40,7 +40,9 @@ public sealed partial class MainViewModel
 
         static string Label(Cue c) => c is GroupCue { Children.Count: > 0 } g
             ? $"{c.Number} {c.DisplayName} ({g.Children.Count} at once)" : $"{c.Number} {c.DisplayName}";
-        GoPlays = SelectedCue is null ? "" : "Space plays: " + string.Join("  ·  ", fired.Select(Label));
+        GoPlays = SelectedCue is null ? ""
+            : SelectedCue is PlanItemCue item ? item.IsHeading ? "Space moves to the first item" : $"Space starts the clock of {item.DisplayName}, without playing anything"
+            : "Space plays: " + string.Join("  ·  ", fired.Select(Label));
         GoThen = SelectedCue is null ? "" : next is null ? "Then: end of the list" : $"Then waits at: {next.Number} {next.DisplayName}";
     }
 
@@ -178,13 +180,13 @@ public sealed partial class MainViewModel
     [RelayCommand]
     private void FoldAll()
     {
-        foreach (var g in Show.AllCues().OfType<GroupCue>().Reverse().Where(g => !g.Collapsed).ToList()) Fold(g);
+        foreach (var g in View.AllCues().OfType<GroupCue>().Reverse().Where(g => !g.Collapsed).ToList()) Fold(g);
     }
 
     [RelayCommand]
     private void UnfoldAll()
     {
-        foreach (var g in Show.AllCues().OfType<GroupCue>().Where(g => g.Collapsed).ToList()) Unfold(g);
+        foreach (var g in View.AllCues().OfType<GroupCue>().Where(g => g.Collapsed).ToList()) Unfold(g);
     }
 
     // ---- Categories ----
@@ -218,7 +220,7 @@ public sealed partial class MainViewModel
     private void SetCategory(Category? category)
     {
         if (!BeginEdit()) return;
-        if (SelectedCue is not { } cue) return;
+        if (SelectedCue is not { } cue || cue is PlanItemCue) return;
         cue.CategoryId = category?.Id;
         cue.Category = category;
         OnPropertyChanged(nameof(SelectedCategory));
@@ -258,7 +260,7 @@ public sealed partial class MainViewModel
     [NotifyPropertyChangedFor(nameof(HasPresetAction))]
     private Cue? _selectedAction;
 
-    /// <summary>Tab open in the right panel: 0 inspector, 1 presets, 2 categories, 3 connections.</summary>
+    /// <summary>Tab open in the right panel: 0 inspector, 1 presets, 2 categories, 3 connections, 4 plans.</summary>
     [ObservableProperty] private int _tab;
 
     public bool HasPreset => SelectedPreset is not null;
@@ -320,7 +322,7 @@ public sealed partial class MainViewModel
     [RelayCommand]
     private void UsePreset(Preset? preset)
     {
-        if (preset is not null && BeginEdit()) Insert(new PresetCue { Preset = preset });
+        if (preset is not null && !NeedsFullShow(SelectedCue) && BeginEdit()) Insert(new PresetCue { Preset = preset });
     }
 
     [RelayCommand]
@@ -364,7 +366,7 @@ public sealed partial class MainViewModel
     private void SaveAsPreset()
     {
         if (!BeginEdit()) return;
-        if (SelectedCue is not { } cue) return;
+        if (SelectedCue is not { } cue || NeedsFullShow(cue)) return;
         if (cue is PresetCue || PresetExpander.HasNestedPreset([cue]))
         {
             StatusText = "A preset cannot contain another preset";

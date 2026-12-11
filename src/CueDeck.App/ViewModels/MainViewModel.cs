@@ -68,7 +68,8 @@ public sealed partial class MainViewModel : ObservableObject
 
     private void SyncActive()
     {
-        var live = _allRows.Where(c => c.State is CueState.Running or CueState.PreWait && c is not GroupCue).ToList();
+        // A cue outside the open plan can play too, so look through the whole show.
+        var live = Show.AllCues().Where(c => c.State is CueState.Running or CueState.PreWait && c is not GroupCue).ToList();
         for (var i = ActiveCues.Count - 1; i >= 0; i--)
             if (!live.Contains(ActiveCues[i])) ActiveCues.RemoveAt(i);
         foreach (var c in live)
@@ -198,11 +199,23 @@ public sealed partial class MainViewModel : ObservableObject
     {
         // Space calls Execute directly, so the planning check MUST live here too.
         if (IsPlanning || SelectedCue is not { } cue) return;
-        var next = Engine.NextAfterGo(cue, _allRows);
+        var next = NextStandby(cue);
+        if (cue is PlanItemCue item)
+        {
+            // A plan's line only starts its clock. Its cues wait for their own GO.
+            if (!item.IsHeading)
+            {
+                LastFired = item;
+                Schedule.Enter(View, item, DateTime.Now);
+            }
+            SelectedCue = next;
+            StatusText = $"Started {item.DisplayName}";
+            return;
+        }
         cue = CueEngine.EntryCue(cue);
         Engine.Go(cue);
         LastFired = cue;
-        Schedule.Enter(Show, PlanView.ItemOf(Show, cue), DateTime.Now);
+        Schedule.Enter(View, PlanView.ItemOf(View, cue), DateTime.Now);
         SelectedCue = next;
         StatusText = $"GO {cue.Number} {cue.DisplayName}";
     }
@@ -226,7 +239,7 @@ public sealed partial class MainViewModel : ObservableObject
     [RelayCommand]
     private void AddCue(string kind)
     {
-        if (!BeginEdit()) return;
+        if (NeedsFullShow(SelectedCue) || !BeginEdit()) return;
         var cue = NewCue(kind);
         Insert(cue);
         if (cue is AudioCue a) _ = BrowseAudioAsync(a);
@@ -266,7 +279,7 @@ public sealed partial class MainViewModel : ObservableObject
     private void DeleteCue()
     {
         if (!BeginEdit()) return;
-        if (SelectedCue is not { } cue || Show.ContainerOf(cue) is not { } list) return;
+        if (SelectedCue is not { } cue || RemoveFromPlan(cue) || Show.ContainerOf(cue) is not { } list) return;
         var i = Rows.IndexOf(cue);
         list.Remove(cue);
         foreach (var t in Show.AllCues().OfType<TargetedCue>().Where(t => t.Target == cue)) t.Target = null;
@@ -283,7 +296,7 @@ public sealed partial class MainViewModel : ObservableObject
     private void Move(int delta)
     {
         if (!BeginEdit()) return;
-        if (SelectedCue is not { } cue || Show.ContainerOf(cue) is not IList<Cue> list) return;
+        if (SelectedCue is not { } cue || MoveInPlan(cue, delta) || Show.ContainerOf(cue) is not IList<Cue> list) return;
         var i = list.IndexOf(cue);
         var j = i + delta;
         if (j < 0 || j >= list.Count) return;
@@ -307,6 +320,8 @@ public sealed partial class MainViewModel : ObservableObject
     public bool CanMove(Cue cue, Cue target, DropPlace place)
     {
         if (cue == target) return false;
+        if (IsPlanRow(cue)) return CanMoveInPlan(cue, target, place);
+        if (IsPlanRow(target) && (target is PlanItemCue || place != DropPlace.Into)) return false;
         if (cue is GroupCue g && g.Children.Count > 0 && IsInside(target, g)) return false;
         return place != DropPlace.Into || target is GroupCue;
     }
@@ -318,7 +333,13 @@ public sealed partial class MainViewModel : ObservableObject
     public void MoveCue(Cue cue, Cue target, DropPlace place)
     {
         if (!BeginEdit()) return;
-        if (!CanMove(cue, target, place) || Show.ContainerOf(cue) is not { } from) return;
+        if (!CanMove(cue, target, place)) return;
+        if (IsPlanRow(cue))
+        {
+            DropInPlan(cue, target, place);
+            return;
+        }
+        if (Show.ContainerOf(cue) is not { } from) return;
         from.Remove(cue);
         if (place == DropPlace.Into && target is GroupCue g)
         {
@@ -335,7 +356,7 @@ public sealed partial class MainViewModel : ObservableObject
     [RelayCommand]
     private void DuplicateCue()
     {
-        if (!BeginEdit()) return;
+        if (NeedsFullShow(SelectedCue) || !BeginEdit()) return;
         if (SelectedCue is not { } cue) return;
         var copy = CueCloner.Duplicate(Show, cue);
         RebuildRows();
@@ -348,7 +369,7 @@ public sealed partial class MainViewModel : ObservableObject
     [RelayCommand]
     private void PlayCue(Cue? cue)
     {
-        if (cue is null) return;
+        if (cue is null or PlanItemCue) return;
         if (IsPlanning)
         {
             StatusText = "Planning mode: GO is off";
@@ -367,6 +388,7 @@ public sealed partial class MainViewModel : ObservableObject
     [RelayCommand]
     private void MoveIntoGroupAbove()
     {
+        if (NeedsFullShow(SelectedCue)) return;
         if (SelectedCue is not { } cue || Show.ContainerOf(cue) is not { } list) return;
         var i = list.IndexOf(cue);
         var group = list.Take(i).Reverse().OfType<GroupCue>().FirstOrDefault();
@@ -381,6 +403,7 @@ public sealed partial class MainViewModel : ObservableObject
     [RelayCommand]
     private void MoveOutOfGroup()
     {
+        if (NeedsFullShow(SelectedCue)) return;
         if (SelectedCue is not { } cue) return;
         var parent = Show.AllCues().OfType<GroupCue>().FirstOrDefault(g => g.Children.Contains(cue));
         if (parent is null)
@@ -441,7 +464,9 @@ public sealed partial class MainViewModel : ObservableObject
 
     private void RebuildRows()
     {
-        var keep = SelectedCue;
+        RebuildView();
+        // Plan lines are built anew each time, so find the selected one by its id.
+        var keep = SelectedCue is { } was ? View.Find(was.Id) : null;
         // A cue moved into a folded group MUST stay on standby, so open the groups around it.
         if (keep is not null)
             foreach (var g in Ancestors(keep)) g.Collapsed = false;
@@ -455,11 +480,11 @@ public sealed partial class MainViewModel : ObservableObject
                 if (c is GroupCue { Collapsed: false } g) Add(g.Children, depth + 1);
             }
         }
-        Add(Show.Cues, 0);
-        _allRows = Show.AllCues().ToList();
+        Add(View.Cues, 0);
+        _allRows = View.AllCues().ToList();
         ShowCategories();
         SyncPickers();
-        SelectedCue = keep is not null && Rows.Contains(keep) ? keep : Rows.FirstOrDefault();
+        SelectedCue = keep is not null && Rows.Contains(keep) ? keep : Rows.FirstOrDefault(c => c is not PlanItemCue { IsHeading: true });
     }
 
     // ---- Connections ----
@@ -651,6 +676,9 @@ public sealed partial class MainViewModel : ObservableObject
         Sync(Converters.Shared.LightConnections, show.LightConnections);
         show.LightConnections = Converters.Shared.LightConnections;
         SelectedPreset = null;
+        SelectedPlan = null;
+        ActivePlan = null;
+        _planView = null;
         LastFired = null;
         Schedule.Reset();
         Show = show;

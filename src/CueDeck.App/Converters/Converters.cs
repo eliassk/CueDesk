@@ -92,6 +92,7 @@ public sealed class KindBrushConverter : IValueConverter
         "Stop" => new SolidColorBrush(Color.Parse("#D9433F")),
         "Wait" => new SolidColorBrush(Color.Parse("#9B6BF2")),
         "Group" => new SolidColorBrush(Color.Parse("#F2B33D")),
+        "Item" or "Plan" => new SolidColorBrush(Color.Parse("#E8EBF2")),
         "OBS" => new SolidColorBrush(Color.Parse("#B4BCCC")),
         "ATEM" => new SolidColorBrush(Color.Parse("#F27B3D")),
         "Lyrics" => new SolidColorBrush(Color.Parse("#E36FD6")),
@@ -124,6 +125,17 @@ public sealed class PauseGlyphConverter : IValueConverter
     public static readonly PauseGlyphConverter Instance = new();
 
     public object Convert(object? value, Type targetType, object? parameter, CultureInfo culture) => value is true ? "❚❚" : "▶";
+
+    public object ConvertBack(object? value, Type targetType, object? parameter, CultureInfo culture) =>
+        throw new NotSupportedException();
+}
+
+/// <summary>True for rows that hold other rows.</summary>
+public sealed class FoldsConverter : IValueConverter
+{
+    public static readonly FoldsConverter Instance = new();
+
+    public object Convert(object? value, Type targetType, object? parameter, CultureInfo culture) => value is CueDeck.Core.Model.GroupCue;
 
     public object ConvertBack(object? value, Type targetType, object? parameter, CultureInfo culture) =>
         throw new NotSupportedException();

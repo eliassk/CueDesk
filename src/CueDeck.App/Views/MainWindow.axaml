@@ -149,6 +149,32 @@
                           </StackPanel>
                         </DataTemplate>
 
+                        <DataTemplate DataType="m:PlanItemCue">
+                          <StackPanel>
+                            <TextBlock Classes="section" Text="Line of the plan" />
+                            <TextBlock Classes="hint" Margin="0,6,0,0"
+                                       Text="GO starts the clock of this item and plays nothing. Deleting here changes only the plan; the show keeps its cues." />
+                            <StackPanel IsVisible="{Binding !IsHeading}">
+                              <TextBlock Classes="label" Text="Add from the show" />
+                              <Grid ColumnDefinitions="*,8,Auto">
+                                <ComboBox HorizontalAlignment="Stretch" PlaceholderText="Choose an item" MaxDropDownHeight="420"
+                                          ItemsSource="{Binding $parent[Window].DataContext.PlanChoices}" SelectedItem="{Binding $parent[Window].DataContext.PlanPick}">
+                                  <ComboBox.ItemTemplate>
+                                    <DataTemplate DataType="m:Cue">
+                                      <StackPanel Orientation="Horizontal" Spacing="8">
+                                        <TextBlock Classes="mono muted" Text="{Binding Number}" />
+                                        <TextBlock Text="{Binding DisplayName}" />
+                                      </StackPanel>
+                                    </DataTemplate>
+                                  </ComboBox.ItemTemplate>
+                                </ComboBox>
+                                <Button Grid.Column="2" Content="Add" MinHeight="34" Command="{Binding $parent[Window].DataContext.AddToPlanItemCommand}" CommandParameter="{Binding}" />
+                              </Grid>
+                            </StackPanel>
+                            <Button Classes="add" Content="＋  New item after this" Command="{Binding $parent[Window].DataContext.AddPlanItemCommand}" />
+                          </StackPanel>
+                        </DataTemplate>
+
                         <DataTemplate DataType="m:GroupCue">
                           <StackPanel>
                             <TextBlock Classes="section" Text="Group" />
@@ -547,8 +573,14 @@
 
       <!-- Cue list -->
       <Border Grid.Column="0" Classes="card" ClipToBounds="True">
-        <Grid RowDefinitions="Auto,*">
-          <Border Grid.Row="0" BorderBrush="{StaticResource DeckLine}" BorderThickness="0,0,0,1" Padding="6,12,6,10">
+        <Grid RowDefinitions="Auto,Auto,*">
+          <StackPanel Grid.Row="0" Orientation="Horizontal" Spacing="12" Margin="14,10,14,0" IsVisible="{Binding HasPlans}">
+            <ComboBox MinWidth="280" ItemsSource="{Binding ViewChoices}" SelectedItem="{Binding SelectedView}" DisplayMemberBinding="{Binding Name}"
+                      IsEnabled="{Binding !IsLocked}" ToolTip.Tip="Show the full show or a plan" />
+            <TextBlock VerticalAlignment="Center" FontSize="12.5" FontWeight="SemiBold" Foreground="{StaticResource DeckStandby}" IsVisible="{Binding IsPlanOpen}"
+                       Text="PLAN · same cues as the show, in another order" />
+          </StackPanel>
+          <Border Grid.Row="1" BorderBrush="{StaticResource DeckLine}" BorderThickness="0,0,0,1" Padding="6,12,6,10">
             <Grid ColumnDefinitions="4,70,*,96,76,110,76,104,44">
               <TextBlock Grid.Column="1" Classes="header" Text="#" Margin="14,0" />
               <TextBlock Grid.Column="2" Classes="header" Text="CUE" />
@@ -559,7 +591,7 @@
               <TextBlock Grid.Column="7" Classes="header" Text="THEN" Margin="18,0,0,0" />
             </Grid>
           </Border>
-          <Panel Grid.Row="1">
+          <Panel Grid.Row="2">
           <ListBox x:Name="CueList" Classes="cues" Background="Transparent" Padding="0,6" DragDrop.AllowDrop="True"
                    ItemsSource="{Binding Rows}" SelectedItem="{Binding SelectedCue}">
             <ListBox.ContextMenu>
@@ -601,7 +633,7 @@
                                 Margin="{Binding Depth, Converter={x:Static c:DepthIndentConverter.Instance}}">
                       <TextBlock Text="└" Classes="muted" Margin="0,0,8,0" IsVisible="{Binding Depth}" VerticalAlignment="Center" />
                       <Button Grid.Column="1" Classes="tool" Padding="4,0" Margin="0,0,6,0" FontSize="15" VerticalAlignment="Center" Focusable="False" ToolTip.Tip="Fold or unfold this group"
-                              IsVisible="{Binding Kind, Converter={x:Static ObjectConverters.Equal}, ConverterParameter=Group}"
+                              IsVisible="{Binding Converter={x:Static c:FoldsConverter.Instance}}"
                               Content="{Binding Collapsed, FallbackValue=False, Converter={x:Static c:FoldGlyphConverter.Instance}}"
                               Command="{Binding $parent[Window].DataContext.ToggleFoldCommand}" CommandParameter="{Binding}" />
                       <StackPanel Grid.Column="2" VerticalAlignment="Center" Margin="0,0,10,0">
@@ -1036,6 +1068,40 @@
                       <TextBlock Classes="section" Text="Panic" />
                       <TextBlock Classes="label" Text="Fade-out time (s)" />
                       <TextBox Text="{Binding Show.PanicFadeSeconds}" />
+                    </StackPanel>
+                  </Border>
+                </StackPanel>
+              </ScrollViewer>
+            </TabItem>
+
+            <TabItem Header="Plans">
+              <ScrollViewer Padding="0,0,14,0">
+                <StackPanel Margin="0,0,0,18" IsEnabled="{Binding !IsLocked}">
+                  <TextBlock Classes="hint" Margin="0,12,0,8"
+                             Text="A plan, such as a rehearsal, is another running order over the same cues. A change to a cue counts in the show too." />
+                  <ListBox ItemsSource="{Binding Show.Plans}" SelectedItem="{Binding SelectedPlan}" Background="Transparent" MaxHeight="220">
+                    <ListBox.ItemTemplate>
+                      <DataTemplate DataType="m:RunPlan">
+                        <Grid ColumnDefinitions="*,Auto">
+                          <TextBlock Text="{Binding Name}" FontWeight="SemiBold" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" />
+                          <Button Grid.Column="1" Classes="tool" Content="Open" Command="{Binding $parent[Window].DataContext.ShowPlanCommand}" CommandParameter="{Binding}" />
+                        </Grid>
+                      </DataTemplate>
+                    </ListBox.ItemTemplate>
+                  </ListBox>
+                  <Grid ColumnDefinitions="*,8,Auto" IsVisible="{Binding SelectedPlan, Converter={x:Static ObjectConverters.IsNotNull}}">
+                    <TextBox Text="{Binding SelectedPlan.Name}" />
+                    <Button Grid.Column="2" Content="Delete plan" MinHeight="34" Command="{Binding DeletePlanCommand}" />
+                  </Grid>
+                  <Button Classes="add" Content="Back to the full show" Command="{Binding ShowPlanCommand}" IsVisible="{Binding IsPlanOpen}" />
+
+                  <Border Classes="group">
+                    <StackPanel>
+                      <TextBlock Classes="section" Text="New plan" />
+                      <TextBlock Classes="hint" Margin="0,6,0,8"
+                                 Text="Paste the plan. A line that starts with a time, such as 16:10-16:30, becomes an item. Other lines become headings, and the ones before the first time name the plan." />
+                      <TextBox Text="{Binding PlanText}" AcceptsReturn="True" TextWrapping="Wrap" MinHeight="150" MaxHeight="320" />
+                      <Button Classes="add" Content="Create plan" Command="{Binding CreatePlanCommand}" />
                     </StackPanel>
                   </Border>
                 </StackPanel>

@@ -14,7 +14,7 @@ public sealed partial class MainViewModel
     [ObservableProperty] private bool _isBehind;
 
     /// <summary>Whole minutes off the plan while the show runs, for the plan page.</summary>
-    public int? OffsetMinutes => Schedule.Current is null ? null : Minutes(Schedule.Offset(Show, null, DateTime.Now));
+    public int? OffsetMinutes => Schedule.Current is null ? null : Minutes(Schedule.Offset(View, null, DateTime.Now));
 
     private static int? Minutes(TimeSpan? t) => t is { } x ? (int)Math.Truncate(x.TotalMinutes) : null;
 
@@ -22,8 +22,8 @@ public sealed partial class MainViewModel
     partial void OnClockChanged(string value)
     {
         var at = DateTime.Now;
-        var next = PlanView.ItemOf(Show, SelectedCue);
-        var offset = Schedule.Offset(Show, next, at);
+        var next = PlanView.ItemOf(View, SelectedCue);
+        var offset = Schedule.Offset(View, next, at);
         var minutes = Minutes(offset);
         IsBehind = minutes > 0;
         if (Schedule.Current is not { } item)
@@ -34,7 +34,7 @@ public sealed partial class MainViewModel
         }
         OffsetText = minutes switch { null => "", 0 => "On time", > 0 => $"{minutes} min behind", _ => $"{-minutes} min ahead" };
         var on = at - Schedule.Started;
-        var end = minutes is not null && Schedule.PlannedEnd(Show) is { } e ? $" · planned end {e:hh\\:mm}" : "";
+        var end = minutes is not null && Schedule.PlannedEnd(View) is { } e ? $" · planned end {e:hh\\:mm}" : "";
         ItemTimeText = $"{item.Number} on for {(int)on.TotalMinutes}:{on.Seconds:00}{end}";
     }
 }
