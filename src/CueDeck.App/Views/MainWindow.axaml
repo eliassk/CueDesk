@@ -543,10 +543,20 @@
       <Border Grid.Column="0" Classes="card" ClipToBounds="True">
         <Grid RowDefinitions="Auto,Auto,*">
           <Grid Grid.Row="0" ColumnDefinitions="*,Auto" Margin="14,10,10,0">
-            <ComboBox Classes.plan="{Binding IsPlanOpen}" HorizontalAlignment="Stretch" MaxWidth="360" Margin="0,0,12,0"
-                      ItemsSource="{Binding ViewChoices}" SelectedItem="{Binding SelectedView}" DisplayMemberBinding="{Binding Name}"
-                      IsVisible="{Binding HasPlans}" IsEnabled="{Binding !IsLocked}"
-                      ToolTip.Tip="The full show, or a plan with the same cues in another order. The frame is amber while a plan is open." />
+            <ItemsControl ItemsSource="{Binding ViewChoices}" IsVisible="{Binding HasPlans}" IsEnabled="{Binding !IsLocked}" Margin="0,0,12,0">
+              <ItemsControl.ItemsPanel>
+                <ItemsPanelTemplate><WrapPanel /></ItemsPanelTemplate>
+              </ItemsControl.ItemsPanel>
+              <ItemsControl.ItemTemplate>
+                <DataTemplate DataType="vm:ViewChoice">
+                  <!-- Not focusable, so Space stays GO after a click. -->
+                  <Button Classes="view" Classes.open="{Binding IsOpen}" Focusable="False" ToolTip.Tip="{Binding Name}"
+                          Command="{Binding $parent[Window].DataContext.PickViewCommand}" CommandParameter="{Binding}">
+                    <TextBlock Text="{Binding Name}" MaxWidth="230" TextTrimming="CharacterEllipsis" />
+                  </Button>
+                </DataTemplate>
+              </ItemsControl.ItemTemplate>
+            </ItemsControl>
             <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="2" VerticalAlignment="Center" IsVisible="{Binding !IsLocked}">
               <Menu VerticalAlignment="Center">
                 <MenuItem Header="＋  Add cue">

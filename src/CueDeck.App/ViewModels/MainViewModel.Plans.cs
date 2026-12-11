@@ -6,8 +6,8 @@ using CueDeck.Core.Model;
 
 namespace CueDeck.App.ViewModels;
 
-/// <summary>A choice in the picker above the cue list. No plan means the full show.</summary>
-public sealed record ViewChoice(string Name, RunPlan? Plan);
+/// <summary>A view button above the cue list. No plan means the full show.</summary>
+public sealed record ViewChoice(string Name, RunPlan? Plan, bool IsOpen);
 
 // Rehearsal plans: another running order over the show's own cues.
 public sealed partial class MainViewModel
@@ -23,14 +23,11 @@ public sealed partial class MainViewModel
 
     public ObservableCollection<ViewChoice> ViewChoices { get; } = [];
 
-    public ViewChoice? SelectedView
+    // Clicking the open view again MUST NOT reset its timing.
+    [RelayCommand]
+    private void PickView(ViewChoice? choice)
     {
-        get => ViewChoices.FirstOrDefault(v => v.Plan == ActivePlan);
-        // The picker sends null while its list changes.
-        set
-        {
-            if (value is not null && value.Plan != ActivePlan) OpenPlan(value.Plan);
-        }
+        if (choice is not null && choice.Plan != ActivePlan) OpenPlan(choice.Plan);
     }
 
     /// <summary>Shows a plan in the list, or the full show for null. Timing starts again.</summary>
@@ -59,12 +56,11 @@ public sealed partial class MainViewModel
         if (LastFired is { } fired) LastFired = View.Find(fired.Id);
         Schedule.Rebind(View);
 
-        var want = Show.Plans.Select(x => new ViewChoice(x.Name, x)).Prepend(new ViewChoice("Full show", null)).ToList();
+        var want = Show.Plans.Select(x => new ViewChoice(x.Name, x, x == ActivePlan)).Prepend(new ViewChoice("Full show", null, ActivePlan is null)).ToList();
         if (!want.SequenceEqual(ViewChoices)) Sync(ViewChoices, want);
         var used = ActivePlan?.Entries.SelectMany(e => e.Cues).ToHashSet() ?? [];
         Sync(PlanChoices, ActivePlan is null ? [] : PlanView.Items(Show).Where(c => !used.Contains(c.Id)));
         OnPropertyChanged(nameof(HasPlans));
-        OnPropertyChanged(nameof(SelectedView));
         OnPropertyChanged(nameof(IsPlanOpen));
     }
 

@@ -55,8 +55,15 @@
     <Setter Property="CornerRadius" Value="6" />
   </Style>
 
-  <!-- The view picker while a plan is open instead of the full show. -->
-  <Style Selector="ComboBox.plan">
+  <!-- View buttons above the cue list. The open one has an amber frame. -->
+  <Style Selector="Button.view">
+    <Setter Property="MinHeight" Value="34" />
+    <Setter Property="Margin" Value="0,0,6,4" />
+    <Setter Property="BorderThickness" Value="2" />
+    <Setter Property="BorderBrush" Value="Transparent" />
+  </Style>
+  <Style Selector="Button.view.open">
+    <Setter Property="FontWeight" Value="SemiBold" />
     <Setter Property="BorderBrush" Value="{StaticResource DeckStandby}" />
   </Style>
 
