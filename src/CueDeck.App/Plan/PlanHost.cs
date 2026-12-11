@@ -103,7 +103,7 @@ public sealed class PlanHost(MainViewModel vm) : IAsyncDisposable
         return r.ReadToEnd();
     }
 
-    private static string LanAddress()
+    internal static string LanAddress()
     {
         var candidates = NetworkInterface.GetAllNetworkInterfaces()
             .Where(n => n.OperationalStatus == OperationalStatus.Up && n.NetworkInterfaceType != NetworkInterfaceType.Loopback)

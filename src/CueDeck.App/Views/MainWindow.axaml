@@ -1131,6 +1131,15 @@
 
                   <Border Classes="group">
                     <StackPanel>
+                      <TextBlock Classes="section" Text="Claude from other computers" />
+                      <TextBlock Classes="hint" Margin="0,4,0,6"
+                                 Text="Lets Claude on another computer on this network build and fire cues. There is no password: anyone on the network can control the show. Allow TCP port 3790 in the firewall. The address is in the status bar." />
+                      <ToggleSwitch OnContent="On the network" OffContent="This computer only" IsChecked="{Binding IsMcpOnNetwork}" />
+                    </StackPanel>
+                  </Border>
+
+                  <Border Classes="group">
+                    <StackPanel>
                       <TextBlock Classes="section" Text="Panic" />
                       <TextBlock Classes="label" Text="Fade-out time (s)" />
                       <TextBox Text="{Binding Show.PanicFadeSeconds}" />

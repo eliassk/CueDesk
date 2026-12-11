@@ -85,6 +85,8 @@ claude mcp add --transport http cuedeck http://127.0.0.1:3790/mcp
 
 Then ask, for example: *"Build the cues for Sunday: walk-in music looping, then song 12 live in SongPresentation together with OBS scene Camera and ATEM input 2, then light playback 3."* Claude can read the show, find songs, add, change, move and delete cues, renumber, save, and fire GO or Stop all for rehearsal. GO is refused in planning mode. The server listens on this computer only.
 
+To reach it from another computer, turn on **Claude from other computers** in the Connections tab. CueDeck then listens on all network interfaces and shows its network address in the status bar, and remembers the choice. Allow TCP port 3790 through the firewall. The server has no login: anyone on the network can edit and fire the show, so use this on trusted networks only.
+
 ## Show files
 
 Shows save as JSON (`*.cueshow`). Media paths are stored relative to the show file, so keep the show and its media folder together and move them as one.

@@ -26,13 +26,13 @@ public partial class App : Application
             var window = new MainWindow { DataContext = vm };
             vm.Attach(window);
             desktop.MainWindow = window;
-            var mcp = new Mcp.McpHost();
+            var mcp = new Mcp.McpHost(vm);
             desktop.ShutdownRequested += (_, _) =>
             {
                 vm.Shutdown();
                 _ = mcp.DisposeAsync().AsTask();
             };
-            _ = StartMcpAsync(mcp, vm);
+            vm.AttachMcp(mcp);
             vm.ResumePlanPage();
             vm.CloseApp = () => desktop.TryShutdown();
             _ = vm.LookForUpdateAsync();
@@ -40,18 +40,5 @@ public partial class App : Application
         }
 
         base.OnFrameworkInitializationCompleted();
-    }
-
-    private static async Task StartMcpAsync(Mcp.McpHost mcp, MainViewModel vm)
-    {
-        try
-        {
-            await mcp.StartAsync(vm);
-            vm.McpStatus = $"MCP {Mcp.McpHost.Url}";
-        }
-        catch (Exception ex)
-        {
-            vm.McpStatus = $"MCP off: {ex.Message}";
-        }
     }
 }

@@ -46,6 +46,39 @@ public sealed partial class MainViewModel
         GoThen = SelectedCue is null ? "" : next is null ? "Then: end of the list" : $"Then waits at: {next.Number} {next.DisplayName}";
     }
 
+    // ---- Claude (MCP) ----
+
+    private Mcp.McpHost? _mcp;
+
+    [ObservableProperty] private bool _isMcpOnNetwork;
+
+    /// <summary>Starts the MCP server the way it was left last time.</summary>
+    public void AttachMcp(Mcp.McpHost mcp)
+    {
+        // Set before _mcp, so the change handler does not restart the server.
+        IsMcpOnNetwork = mcp.OnNetwork;
+        _mcp = mcp;
+        _ = StartMcpAsync(mcp.StartAsync());
+    }
+
+    partial void OnIsMcpOnNetworkChanged(bool value)
+    {
+        if (_mcp is not null) _ = StartMcpAsync(_mcp.RestartAsync(value));
+    }
+
+    private async Task StartMcpAsync(Task start)
+    {
+        try
+        {
+            await start;
+            McpStatus = $"MCP {_mcp!.Url}";
+        }
+        catch (Exception ex)
+        {
+            McpStatus = $"MCP off: {ex.Message}";
+        }
+    }
+
     // ---- Plan page for colleagues ----
 
     /// <summary>Cue of the last GO. Cues played from their row button do not move the plan.</summary>
