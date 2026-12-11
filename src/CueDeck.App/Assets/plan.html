@@ -11,6 +11,7 @@
   header { position: sticky; top: 0; background: #171a21; border-bottom: 1px solid #262b36; padding: 12px 16px; }
   main, .bar { max-width: 760px; margin: 0 auto; }
   h1 { font-size: 14px; font-weight: 600; color: #98a1b5; margin: 0 0 8px; }
+  #offset { float: right; color: #e8ebf2; } #offset.behind { color: #ff8a80; }
   .cards { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
   .card { background: #1f232c; border-radius: 10px; padding: 10px 12px; min-width: 0; }
   .label { font-size: 12px; font-weight: 700; letter-spacing: .06em; }
@@ -31,15 +32,15 @@
 </style>
 </head>
 <body>
-<header><div id="lost" role="status"></div><div class="bar"><h1 id="show"></h1><div class="cards">
+<header><div id="lost" role="status"></div><div class="bar"><h1><span id="show"></span><span id="offset"></span></h1><div class="cards">
   <div class="card now"><div class="label" id="lnow"></div><div class="big" id="now"></div><div class="notes" id="nownotes"></div></div>
   <div class="card next"><div class="label" id="lnext"></div><div class="big" id="next"></div><div class="notes" id="nextnotes"></div></div>
 </div></div></header>
 <main id="plan"></main>
 <script>
 const pl = navigator.language.toLowerCase().startsWith('pl');
-const t = pl ? { now: 'TERAZ', next: 'NASTĘPNE', lost: 'Brak połączenia. Plan może być nieaktualny.', before: 'Jeszcze nie zaczęliśmy', end: 'Koniec' }
-             : { now: 'NOW', next: 'NEXT', lost: 'Connection lost. The plan may be out of date.', before: 'Not started yet', end: 'The end' };
+const t = pl ? { now: 'TERAZ', next: 'NASTĘPNE', lost: 'Brak połączenia. Plan może być nieaktualny.', before: 'Jeszcze nie zaczęliśmy', end: 'Koniec', ontime: 'O czasie', behind: 'min opóźnienia', ahead: 'min przed czasem' }
+             : { now: 'NOW', next: 'NEXT', lost: 'Connection lost. The plan may be out of date.', before: 'Not started yet', end: 'The end', ontime: 'On time', behind: 'min behind', ahead: 'min ahead' };
 document.documentElement.lang = pl ? 'pl' : 'en';
 const $ = id => document.getElementById(id);
 $('lnow').textContent = t.now; $('lnext').textContent = t.next; $('lost').textContent = t.lost;
@@ -48,6 +49,9 @@ let last = '', lastNow = null;
 const el = (tag, text, cls) => { const e = document.createElement(tag); if (text) e.textContent = text; if (cls) e.className = cls; return e; };
 function draw(s) {
   document.title = s.title; $('show').textContent = s.title;
+  const o = s.offsetMinutes;
+  $('offset').textContent = o === null ? '' : o === 0 ? t.ontime : o > 0 ? o + ' ' + t.behind : -o + ' ' + t.ahead;
+  $('offset').className = o > 0 ? 'behind' : '';
   $('now').textContent = s.now ? s.now.name : t.before; $('nownotes').textContent = s.now ? s.now.notes : '';
   $('next').textContent = s.next ? s.next.name : t.end; $('nextnotes').textContent = s.next ? s.next.notes : '';
   const plan = $('plan'); plan.replaceChildren();
@@ -57,7 +61,7 @@ function draw(s) {
     for (const i of sec.items) {
       const li = el('li', '', i.isNow ? 'isnow' : i.isNext ? 'isnext' : '');
       if (i.color) li.style.setProperty('--c', i.color);
-      const d = el('div'); d.append(el('div', i.name)); if (i.notes) d.append(el('div', i.notes, 'notes'));
+      const d = el('div'); d.append(el('div', i.name)); if (i.time) d.append(el('div', i.time, 'notes')); if (i.notes) d.append(el('div', i.notes, 'notes'));
       li.append(el('b', i.number), d); ul.append(li);
     }
     plan.append(ul);

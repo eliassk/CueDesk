@@ -17,7 +17,7 @@ namespace CueDeck.App.Mcp;
 public sealed class CueDeckTools(MainViewModel vm)
 {
     private const string FieldsHelp =
-        "Fields use the show file's camelCase names. Common: name, notes, preWait, postWait (seconds), " +
+        "Fields use the show file's camelCase names. Common: name, notes, plannedTime (\"11:07\" or \"11:07–11:22\"; empty uses a time at the start of the notes), preWait, postWait (seconds), " +
         "continue (DoNotContinue | AutoContinue | AutoFollow). " +
         "audio: filePath, outputDevice, volumeDb, fadeIn, fadeOut, loop, startTrim, endTrim. " +
         "playlist (plays a folder of audio files in name order): folder, loop, shuffle, outputDevice, volumeDb, fadeIn. " +

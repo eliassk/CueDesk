@@ -279,6 +279,79 @@ public class PresetAndPlaybackTests
         Assert.Null(UpdateFeed.Newer(json, Version.Parse(current), "other.zip"));
     }
 
+    [Theory]
+    [InlineData("11:07–11:22 (0:15) · Stage", "11:07–11:22")]
+    [InlineData(" 9:05 - 9:10", "09:05–09:10")]
+    [InlineData("14:00", "14:00")]
+    [InlineData("to be decided (1:45)", "")]
+    [InlineData("25:00", "")]
+    [InlineData("", "")]
+    public void Planned_time_comes_from_the_notes_or_its_own_field(string text, string expected)
+    {
+        Assert.Equal(expected, new MemoCue { Notes = text }.PlannedText);
+        Assert.Equal(expected.Length > 0 ? expected : "", new MemoCue { PlannedTime = text }.PlannedText);
+        Assert.Equal("12:00", new MemoCue { Notes = text, PlannedTime = "12:00" }.PlannedText);
+    }
+
+    [Fact]
+    public void Schedule_tells_how_far_behind_or_ahead_the_show_is()
+    {
+        var a = new MemoCue { PlannedTime = "11:00–11:10" };
+        var b = new MemoCue { PlannedTime = "11:10–11:20" };
+        var untimed = new MemoCue();
+        var d = new MemoCue { PlannedTime = "11:30" };
+        var show = new Show { Cues = { a, b, untimed, d } };
+        var s = new Schedule();
+        double? Off(string at, Cue? next = null) => s.Offset(show, next, DateTime.Parse("2026-01-01 " + at))?.TotalMinutes;
+        void Enter(Cue c, string at) => s.Enter(show, c, DateTime.Parse("2026-01-01 " + at));
+
+        Assert.Equal(-5, Off("10:55", a));
+        Assert.Equal(2, Off("11:02", a));
+        Assert.Null(Off("18:00", a));
+        Enter(a, "11:04");
+        Assert.Equal(4, Off("11:08"));
+        Assert.Equal(6, Off("11:16"));
+        // Another GO inside the item changes nothing.
+        Enter(a, "11:09");
+        Assert.Equal(4, Off("11:10"));
+        Enter(b, "11:07");
+        Assert.Equal(-3, Off("11:08"));
+        Assert.Equal(-1, Off("11:19"));
+        Enter(untimed, "11:22");
+        Assert.Equal(2, Off("11:25"));
+        Assert.Equal(5, Off("11:35"));
+        Enter(d, "11:30");
+        Assert.Equal(0, Off("11:45"));
+
+        s.Reset();
+        d.PlannedTime = "23:50";
+        Enter(d, "00:10");
+        Assert.Equal(20, Off("00:11"));
+    }
+
+    [Fact]
+    public void Saving_replaces_the_file_and_keeps_the_version_before()
+    {
+        var dir = TempDir();
+        var before = ShowFile.BackupFolder;
+        ShowFile.BackupFolder = Path.Combine(dir, "backups");
+        try
+        {
+            var path = Path.Combine(dir, "show.cueshow");
+            ShowFile.Write(path, "one");
+            ShowFile.Write(path, "two");
+            ShowFile.Write(path, "three");
+            Assert.Equal("three", File.ReadAllText(path));
+            Assert.False(File.Exists(path + ".tmp"));
+            var copy = Assert.Single(Directory.GetFiles(ShowFile.BackupFolder, "*.cueshow", SearchOption.AllDirectories));
+            Assert.Equal("one", File.ReadAllText(copy));
+        }
+        finally
+        {
+            ShowFile.BackupFolder = before;
+        }
+    }
+
     [Fact]
     public void Identical_groups_match_a_preset()
     {

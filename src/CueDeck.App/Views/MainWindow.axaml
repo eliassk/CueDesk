@@ -477,7 +477,12 @@
       </Button>
 
       <Border Grid.Column="1" Classes="card" Margin="16,0" Padding="22,16" BoxShadow="{StaticResource DeckCardShadow}">
-        <Grid ColumnDefinitions="Auto,*" RowDefinitions="Auto,Auto,Auto,Auto,Auto">
+        <Grid ColumnDefinitions="Auto,*,Auto" RowDefinitions="Auto,Auto,Auto,Auto,Auto">
+          <StackPanel Grid.Column="2" Grid.RowSpan="5" Margin="18,0,0,0" Spacing="4">
+            <TextBlock FontSize="22" FontWeight="Bold" HorizontalAlignment="Right" Text="{Binding OffsetText}" IsVisible="{Binding !IsBehind}" />
+            <TextBlock FontSize="22" FontWeight="Bold" HorizontalAlignment="Right" Foreground="#FF7A70" Text="{Binding OffsetText}" IsVisible="{Binding IsBehind}" />
+            <TextBlock Classes="muted" FontSize="12.5" HorizontalAlignment="Right" Text="{Binding ItemTimeText}" />
+          </StackPanel>
           <StackPanel Grid.ColumnSpan="2" Orientation="Horizontal" Spacing="8">
             <Ellipse Width="8" Height="8" Fill="{StaticResource DeckStandby}" VerticalAlignment="Center" />
             <TextBlock Classes="header" Text="STANDBY" Foreground="{StaticResource DeckStandby}" VerticalAlignment="Center" />
@@ -735,6 +740,9 @@
                     </Grid>
 
                     <TextBlock Classes="section" Text="Timing" />
+                    <TextBlock Classes="label" Text="Planned time" />
+                    <TextBox Text="{Binding SelectedCue.PlannedTime}" Watermark="{Binding SelectedCue.PlannedText}"
+                             ToolTip.Tip="11:07 or 11:07–11:22. Leave it empty to use a time at the start of the notes. CueDeck compares items, not the cues inside them." />
                     <Grid ColumnDefinitions="*,10,*">
                       <StackPanel>
                         <TextBlock Classes="label" Text="Pre-wait (s)" />

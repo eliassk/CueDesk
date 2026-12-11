@@ -34,7 +34,19 @@ public abstract partial class Cue : ObservableObject
 
     [ObservableProperty] private string _number = "";
     [ObservableProperty] private string _name = "";
-    [ObservableProperty] private string _notes = "";
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(PlannedText))]
+    private string _notes = "";
+
+    /// <summary>Planned start, or start and end: "11:07" or "11:07–11:22". Empty uses a time at the start of the notes.</summary>
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(PlannedText))]
+    private string _plannedTime = "";
+
+    [JsonIgnore] public Engine.PlannedTime? Planned => Engine.PlannedTime.Parse(string.IsNullOrWhiteSpace(PlannedTime) ? Notes : PlannedTime);
+
+    [JsonIgnore] public string PlannedText => Planned?.ToString() ?? "";
+
     [ObservableProperty] private double _preWait;
     [ObservableProperty] private double _postWait;
     [ObservableProperty] private ContinueMode _continue;

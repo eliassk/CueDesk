@@ -34,7 +34,10 @@ public static class ShowFile
     }
 
     /// <summary>Saves the show. Media paths are rewritten relative to the new show folder.</summary>
-    public static void Save(Show show, string path)
+    public static void Save(Show show, string path) => Write(path, Prepare(show, path));
+
+    /// <summary>Readies the show for its file and returns the file's text.</summary>
+    public static string Prepare(Show show, string path)
     {
         var full = Path.GetFullPath(path);
         var newBase = Path.GetDirectoryName(full)!;
@@ -49,7 +52,47 @@ public static class ShowFile
         show.BaseDirectory = newBase;
         foreach (var c in show.ObsConnections)
             SecretStore.Set($"obs:{c.Name}", c.Password);
-        File.WriteAllText(full, Serialize(show));
+        return Serialize(show);
+    }
+
+    private static readonly object WriteGate = new();
+
+    /// <summary>Where <see cref="Write"/> keeps earlier versions of shows.</summary>
+    public static string BackupFolder { get; set; } = Path.Combine(
+        Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "CueDeck", "backups");
+
+    /// <summary>Replaces the file in one step, so a crash cannot leave half a show. Keeps a copy of the old version every ten minutes.</summary>
+    public static void Write(string path, string text)
+    {
+        lock (WriteGate)
+        {
+            var full = Path.GetFullPath(path);
+            BackUp(full);
+            var temp = full + ".tmp";
+            File.WriteAllText(temp, text);
+            File.Move(temp, full, overwrite: true);
+        }
+    }
+
+    private static void BackUp(string full)
+    {
+        try
+        {
+            if (!File.Exists(full)) return;
+            // Shows with the same name in different folders MUST NOT share backups.
+            var id = Convert.ToHexString(System.Security.Cryptography.SHA256.HashData(System.Text.Encoding.UTF8.GetBytes(full)))[..8];
+            var name = $"{Path.GetFileNameWithoutExtension(full)} {id}";
+            var folder = Directory.CreateDirectory(Path.Combine(BackupFolder, name));
+            var copies = folder.GetFiles("*" + Extension).OrderByDescending(f => f.Name).ToList();
+            var stamp = DateTime.Now;
+            if (copies.Count > 0 && string.CompareOrdinal(copies[0].Name, Name(stamp.AddMinutes(-10))) > 0) return;
+            File.Copy(full, Path.Combine(folder.FullName, Name(stamp)), overwrite: true);
+            foreach (var old in copies.Skip(29)) old.Delete();
+        }
+        // Saving the show matters more than its backup.
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException) { }
+
+        static string Name(DateTime t) => t.ToString("yyyy-MM-dd HH-mm-ss") + Extension;
     }
 }
 

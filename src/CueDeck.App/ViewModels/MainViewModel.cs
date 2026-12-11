@@ -47,7 +47,11 @@ public sealed partial class MainViewModel : ObservableObject
             Clock = DateTime.Now.ToString("HH:mm:ss");
         });
         _timer.Start();
-        _checkTimer = new DispatcherTimer(TimeSpan.FromSeconds(2), DispatcherPriority.Background, (_, _) => _ = CheckShowAsync());
+        _checkTimer = new DispatcherTimer(TimeSpan.FromSeconds(2), DispatcherPriority.Background, (_, _) =>
+        {
+            _ = CheckShowAsync();
+            _ = AutoSaveAsync();
+        });
         _checkTimer.Start();
 
         LoadShow(new Show(), null);
@@ -195,6 +199,7 @@ public sealed partial class MainViewModel : ObservableObject
         cue = CueEngine.EntryCue(cue);
         Engine.Go(cue);
         LastFired = cue;
+        Schedule.Enter(Show, PlanView.ItemOf(Show, cue), DateTime.Now);
         SelectedCue = next;
         StatusText = $"GO {cue.Number} {cue.DisplayName}";
     }
@@ -525,6 +530,7 @@ public sealed partial class MainViewModel : ObservableObject
     [RelayCommand]
     private void NewShow()
     {
+        FlushAutoSave();
         Engine.StopAll();
         LoadShow(new Show(), null);
     }
@@ -545,6 +551,7 @@ public sealed partial class MainViewModel : ObservableObject
     {
         try
         {
+            FlushAutoSave();
             Engine.StopAll();
             LoadShow(ShowFile.Load(path), path);
             await Reconnect();
@@ -585,6 +592,7 @@ public sealed partial class MainViewModel : ObservableObject
             foreach (var p in Show.AllCues().OfType<PresetCue>()) p.SyncValues();
             ShowFile.Save(Show, path);
             ShowPath = path;
+            MarkSaved();
             IsDirty = false;
             OnPropertyChanged(nameof(Title));
             StatusText = $"Saved {Path.GetFileName(path)}";
@@ -624,11 +632,13 @@ public sealed partial class MainViewModel : ObservableObject
         show.LightConnections = Converters.Shared.LightConnections;
         SelectedPreset = null;
         LastFired = null;
+        Schedule.Reset();
         Show = show;
         ShowPath = path;
         Engine.Show = show;
         SelectedCue = null;
         RebuildRows();
+        MarkSaved();
         IsDirty = false;
         OnPropertyChanged(nameof(Title));
 
@@ -649,6 +659,7 @@ public sealed partial class MainViewModel : ObservableObject
 
     public void Shutdown()
     {
+        FlushAutoSave();
         ConnectionStore.Save(Show);
         _timer.Stop();
         _checkTimer.Stop();

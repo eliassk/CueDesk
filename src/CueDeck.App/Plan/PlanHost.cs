@@ -81,7 +81,7 @@ public sealed class PlanHost(MainViewModel vm) : IAsyncDisposable
         try
         {
             if (DateTime.UtcNow - _last.At < TimeSpan.FromMilliseconds(700)) return _last.Text;
-            var view = await Dispatcher.UIThread.InvokeAsync(() => PlanView.Build(vm.Show, vm.LastFired, vm.SelectedCue));
+            var view = await Dispatcher.UIThread.InvokeAsync(() => PlanView.Build(vm.Show, vm.LastFired, vm.SelectedCue) with { OffsetMinutes = vm.OffsetMinutes });
             _last = (DateTime.UtcNow, JsonSerializer.Serialize(view, Json));
             return _last.Text;
         }
