@@ -542,7 +542,7 @@
       <!-- Cue list -->
       <Border Grid.Column="0" Classes="card" ClipToBounds="True">
         <Grid RowDefinitions="Auto,Auto,*">
-          <Grid Grid.Row="0" ColumnDefinitions="*,Auto" Margin="14,10,10,0">
+          <Grid Grid.Row="0" ColumnDefinitions="*,Auto" RowDefinitions="Auto,Auto" Margin="14,10,10,0">
             <ItemsControl ItemsSource="{Binding ViewChoices}" IsVisible="{Binding HasPlans}" IsEnabled="{Binding !IsLocked}" Margin="0,0,12,0">
               <ItemsControl.ItemsPanel>
                 <ItemsPanelTemplate><WrapPanel /></ItemsPanelTemplate>
@@ -558,55 +558,44 @@
               </ItemsControl.ItemTemplate>
             </ItemsControl>
             <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="2" VerticalAlignment="Center" IsVisible="{Binding !IsLocked}">
-              <Menu VerticalAlignment="Center">
-                <MenuItem Header="＋  Add cue">
-                <MenuItem Command="{Binding AddCueCommand}" CommandParameter="Audio">
-                  <MenuItem.Header>
-                    <StackPanel Orientation="Horizontal" Spacing="8"><Ellipse Width="8" Height="8" VerticalAlignment="Center" Fill="#4C9AFF" /><TextBlock Text="Audio" /></StackPanel>
-                  </MenuItem.Header>
-                </MenuItem>
-                <MenuItem Command="{Binding AddCueCommand}" CommandParameter="Playlist">
-                  <MenuItem.Header>
-                    <StackPanel Orientation="Horizontal" Spacing="8"><Ellipse Width="8" Height="8" VerticalAlignment="Center" Fill="#3DBE7A" /><TextBlock Text="Playlist from a folder" /></StackPanel>
-                  </MenuItem.Header>
-                </MenuItem>
-                <MenuItem Command="{Binding AddCueCommand}" CommandParameter="Fade">
-                  <MenuItem.Header>
-                    <StackPanel Orientation="Horizontal" Spacing="8"><Ellipse Width="8" Height="8" VerticalAlignment="Center" Fill="#6BC5F2" /><TextBlock Text="Fade" /></StackPanel>
-                  </MenuItem.Header>
-                </MenuItem>
-                <MenuItem Command="{Binding AddCueCommand}" CommandParameter="OBS">
-                  <MenuItem.Header>
-                    <StackPanel Orientation="Horizontal" Spacing="8"><Ellipse Width="8" Height="8" VerticalAlignment="Center" Fill="#B4BCCC" /><TextBlock Text="OBS" /></StackPanel>
-                  </MenuItem.Header>
-                </MenuItem>
-                <MenuItem Command="{Binding AddCueCommand}" CommandParameter="ATEM">
-                  <MenuItem.Header>
-                    <StackPanel Orientation="Horizontal" Spacing="8"><Ellipse Width="8" Height="8" VerticalAlignment="Center" Fill="#F27B3D" /><TextBlock Text="ATEM switcher" /></StackPanel>
-                  </MenuItem.Header>
-                </MenuItem>
-                <MenuItem Command="{Binding AddCueCommand}" CommandParameter="Light">
-                  <MenuItem.Header>
-                    <StackPanel Orientation="Horizontal" Spacing="8"><Ellipse Width="8" Height="8" VerticalAlignment="Center" Fill="#F2E14C" /><TextBlock Text="QuickQ lighting" /></StackPanel>
-                  </MenuItem.Header>
-                </MenuItem>
-                <MenuItem Command="{Binding AddCueCommand}" CommandParameter="Song">
-                  <MenuItem.Header>
-                    <StackPanel Orientation="Horizontal" Spacing="8"><Ellipse Width="8" Height="8" VerticalAlignment="Center" Fill="#E36FD6" /><TextBlock Text="SongPresentation lyrics" /></StackPanel>
-                  </MenuItem.Header>
-                </MenuItem>
-                <MenuItem Command="{Binding AddCueCommand}" CommandParameter="Group">
-                  <MenuItem.Header>
-                    <StackPanel Orientation="Horizontal" Spacing="8"><Ellipse Width="8" Height="8" VerticalAlignment="Center" Fill="#F5B83D" /><TextBlock Text="Group" /></StackPanel>
-                  </MenuItem.Header>
-                </MenuItem>
-                </MenuItem>
-              </Menu>
+              <ToggleButton Classes="tool" Content="＋  Add cue" Focusable="False" IsChecked="{Binding IsAddOpen}" ToolTip.Tip="Show the kinds of cue to add after the selected one" />
               <Button Classes="tool" Content="↑" ToolTip.Tip="Move up" Command="{Binding MoveUpCommand}" />
               <Button Classes="tool" Content="↓" ToolTip.Tip="Move down" Command="{Binding MoveDownCommand}" />
               <Button Classes="tool" Content="Duplicate" ToolTip.Tip="Duplicate cue (Ctrl+D)" Command="{Binding DuplicateCueCommand}" />
               <Button Classes="tool" Content="Delete" ToolTip.Tip="Delete cue (Del)" Command="{Binding DeleteCueCommand}" />
             </StackPanel>
+            <WrapPanel Grid.Row="1" Grid.ColumnSpan="2" Margin="0,6,0,0">
+              <WrapPanel.IsVisible>
+                <MultiBinding Converter="{x:Static BoolConverters.And}">
+                  <Binding Path="IsAddOpen" />
+                  <Binding Path="!IsLocked" />
+                </MultiBinding>
+              </WrapPanel.IsVisible>
+              <Button Classes="tool" Focusable="False" Command="{Binding AddCueCommand}" CommandParameter="Audio">
+                <StackPanel Orientation="Horizontal" Spacing="7"><Ellipse Width="8" Height="8" VerticalAlignment="Center" Fill="#4C9AFF" /><TextBlock Text="Audio" /></StackPanel>
+              </Button>
+              <Button Classes="tool" Focusable="False" Command="{Binding AddCueCommand}" CommandParameter="Playlist">
+                <StackPanel Orientation="Horizontal" Spacing="7"><Ellipse Width="8" Height="8" VerticalAlignment="Center" Fill="#3DBE7A" /><TextBlock Text="Playlist" /></StackPanel>
+              </Button>
+              <Button Classes="tool" Focusable="False" Command="{Binding AddCueCommand}" CommandParameter="Fade">
+                <StackPanel Orientation="Horizontal" Spacing="7"><Ellipse Width="8" Height="8" VerticalAlignment="Center" Fill="#6BC5F2" /><TextBlock Text="Fade" /></StackPanel>
+              </Button>
+              <Button Classes="tool" Focusable="False" Command="{Binding AddCueCommand}" CommandParameter="OBS">
+                <StackPanel Orientation="Horizontal" Spacing="7"><Ellipse Width="8" Height="8" VerticalAlignment="Center" Fill="#B4BCCC" /><TextBlock Text="OBS" /></StackPanel>
+              </Button>
+              <Button Classes="tool" Focusable="False" Command="{Binding AddCueCommand}" CommandParameter="ATEM">
+                <StackPanel Orientation="Horizontal" Spacing="7"><Ellipse Width="8" Height="8" VerticalAlignment="Center" Fill="#F27B3D" /><TextBlock Text="ATEM" /></StackPanel>
+              </Button>
+              <Button Classes="tool" Focusable="False" Command="{Binding AddCueCommand}" CommandParameter="Light">
+                <StackPanel Orientation="Horizontal" Spacing="7"><Ellipse Width="8" Height="8" VerticalAlignment="Center" Fill="#F2E14C" /><TextBlock Text="Light" /></StackPanel>
+              </Button>
+              <Button Classes="tool" Focusable="False" Command="{Binding AddCueCommand}" CommandParameter="Song">
+                <StackPanel Orientation="Horizontal" Spacing="7"><Ellipse Width="8" Height="8" VerticalAlignment="Center" Fill="#E36FD6" /><TextBlock Text="Lyrics" /></StackPanel>
+              </Button>
+              <Button Classes="tool" Focusable="False" Command="{Binding AddCueCommand}" CommandParameter="Group">
+                <StackPanel Orientation="Horizontal" Spacing="7"><Ellipse Width="8" Height="8" VerticalAlignment="Center" Fill="#F5B83D" /><TextBlock Text="Group" /></StackPanel>
+              </Button>
+            </WrapPanel>
           </Grid>
           <Border Grid.Row="1" BorderBrush="{StaticResource DeckLine}" BorderThickness="0,0,0,1" Padding="6,12,6,10">
             <Grid ColumnDefinitions="4,70,*,96,56,84,56,92,44">

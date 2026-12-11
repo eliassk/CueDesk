@@ -239,9 +239,12 @@ public sealed partial class MainViewModel : ObservableObject
     [RelayCommand]
     private void AddCue(string kind)
     {
-        if (NeedsFullShow(SelectedCue) || !BeginEdit()) return;
+        if (!BeginEdit()) return;
         var cue = NewCue(kind);
         Insert(cue);
+        // A plan's heading takes no cues.
+        if (Show.Find(cue.Id) is null) return;
+        IsAddOpen = false;
         if (cue is AudioCue a) _ = BrowseAudioAsync(a);
         if (cue is PlaylistCue p) _ = BrowseFolder(p);
     }
@@ -267,7 +270,13 @@ public sealed partial class MainViewModel : ObservableObject
     /// <summary>Adds a cue after the selected one, or inside a selected group.</summary>
     private void Insert(Cue cue)
     {
-        if (SelectedCue is GroupCue g) g.Children.Add(cue);
+        if (InsertInPlan(cue)) return;
+        if (SelectedCue is GroupCue g)
+        {
+            // The new cue MUST be in sight.
+            g.Collapsed = false;
+            g.Children.Add(cue);
+        }
         else if (SelectedCue is { } sel && Show.ContainerOf(sel) is { } list) list.Insert(list.IndexOf(sel) + 1, cue);
         else Show.Cues.Add(cue);
 

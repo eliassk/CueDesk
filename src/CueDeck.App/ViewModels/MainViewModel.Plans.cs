@@ -144,6 +144,30 @@ public sealed partial class MainViewModel
         StatusText = $"Deleted the plan {plan.Name}. The cues stay in the show";
     }
 
+    [ObservableProperty] private bool _isAddOpen;
+
+    // A new cue on a plan's line goes into the plan and into the show. A group takes it as in the full show.
+    private bool InsertInPlan(Cue cue)
+    {
+        if (ActivePlan is null || SelectedCue is not { } at || !IsPlanRow(at) || at is GroupCue and not PlanItemCue) return false;
+        var item = at as PlanItemCue ?? PlanItemOf(at)!;
+        if (item.Entry is not { IsHeading: false } entry)
+        {
+            StatusText = "Select an item of the plan first, not a heading";
+            return true;
+        }
+        // In the show it goes after the cue it follows here, or to the end when the item is empty.
+        var after = at is PlanItemCue ? item.Children.LastOrDefault() : at;
+        if (after is not null && Show.ContainerOf(after) is { } list) list.Insert(list.IndexOf(after) + 1, cue);
+        else Show.Cues.Add(cue);
+        entry.Cues.Insert(after is null ? entry.Cues.Count : entry.Cues.IndexOf(after.Id) + 1, cue.Id);
+        if (View.Find(item.Id) is { } row) row.Collapsed = false;
+        Changed();
+        SelectedCue = cue;
+        StatusText = after is null ? "Added here and at the end of the full show" : $"Added here and in the full show, after {after.DisplayName}";
+        return true;
+    }
+
     // Takes a line or a cue out of the plan. The show keeps the cue.
     private bool RemoveFromPlan(Cue cue)
     {

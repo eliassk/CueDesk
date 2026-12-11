@@ -322,7 +322,7 @@ public sealed partial class MainViewModel
     [RelayCommand]
     private void UsePreset(Preset? preset)
     {
-        if (preset is not null && !NeedsFullShow(SelectedCue) && BeginEdit()) Insert(new PresetCue { Preset = preset });
+        if (preset is not null && BeginEdit()) Insert(new PresetCue { Preset = preset });
     }
 
     [RelayCommand]
