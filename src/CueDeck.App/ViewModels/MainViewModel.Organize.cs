@@ -1,0 +1,404 @@
+using System.Globalization;
+using CommunityToolkit.Mvvm.ComponentModel;
+using CommunityToolkit.Mvvm.Input;
+using CueDeck.Core.Control;
+using CueDeck.Core.Engine;
+using CueDeck.Core.Model;
+
+namespace CueDeck.App.ViewModels;
+
+// Presets, categories, folding, and moving around in what is playing.
+public sealed partial class MainViewModel
+{
+    /// <summary>Every cue in list order, also those hidden in folded groups.</summary>
+    private IReadOnlyList<Cue> _allRows = [];
+
+    private List<GroupCue> Ancestors(Cue cue)
+    {
+        var path = new List<GroupCue>();
+        for (var at = cue; Show.AllCues().OfType<GroupCue>().FirstOrDefault(g => g.Children.Contains(at)) is { } parent; at = parent)
+            path.Insert(0, parent);
+        return path;
+    }
+
+    // ---- Folding ----
+
+    // Rows change in place here: clearing the list would drop the selection.
+    private void Reveal(Cue cue)
+    {
+        if (Rows.Contains(cue)) return;
+        foreach (var g in Ancestors(cue).Where(g => g.Collapsed)) Unfold(g);
+    }
+
+    private void Unfold(GroupCue group)
+    {
+        group.Collapsed = false;
+        var at = Rows.IndexOf(group);
+        if (at < 0) return;
+        void Add(IEnumerable<Cue> cues, int depth)
+        {
+            foreach (var c in cues)
+            {
+                c.Depth = depth;
+                Rows.Insert(++at, c);
+                if (c is GroupCue { Collapsed: false } g) Add(g.Children, depth + 1);
+            }
+        }
+        Add(group.Children, group.Depth + 1);
+    }
+
+    private bool Fold(GroupCue group)
+    {
+        if (SelectedCue is { } s && s != group && IsInside(s, group)) return false;
+        group.Collapsed = true;
+        var at = Rows.IndexOf(group);
+        while (at >= 0 && at + 1 < Rows.Count && Rows[at + 1].Depth > group.Depth) Rows.RemoveAt(at + 1);
+        return true;
+    }
+
+    [RelayCommand]
+    private void ToggleFold(GroupCue? group)
+    {
+        if (group is null) return;
+        if (group.Collapsed) Unfold(group);
+        else if (!Fold(group)) StatusText = "Standby is inside this group, so it stays open";
+    }
+
+    [RelayCommand]
+    private void FoldAll()
+    {
+        foreach (var g in Show.AllCues().OfType<GroupCue>().Reverse().Where(g => !g.Collapsed).ToList()) Fold(g);
+    }
+
+    [RelayCommand]
+    private void UnfoldAll()
+    {
+        foreach (var g in Show.AllCues().OfType<GroupCue>().Where(g => g.Collapsed).ToList()) Unfold(g);
+    }
+
+    // ---- Categories ----
+
+    private void ShowCategories()
+    {
+        void Apply(IEnumerable<Cue> cues, Category? outer)
+        {
+            foreach (var c in cues)
+            {
+                c.ShownCategory = c.Category ?? outer;
+                if (c is GroupCue g) Apply(g.Children, c.ShownCategory);
+            }
+        }
+        Apply(Show.Cues, null);
+    }
+
+    /// <summary>Puts the selected cue in a category. Null takes it out.</summary>
+    [RelayCommand]
+    private void SetCategory(Category? category)
+    {
+        if (SelectedCue is not { } cue) return;
+        cue.CategoryId = category?.Id;
+        cue.Category = category;
+        ShowCategories();
+        IsDirty = true;
+    }
+
+    [RelayCommand]
+    private void AddCategory()
+    {
+        Show.Categories.Add(new Category { Name = "New category", Color = Category.Palette[Show.Categories.Count % Category.Palette.Count] });
+        IsDirty = true;
+    }
+
+    [RelayCommand]
+    private void RemoveCategory(Category? category)
+    {
+        if (category is null || !Show.Categories.Remove(category)) return;
+        foreach (var c in Show.AllCues().Where(c => c.CategoryId == category.Id))
+        {
+            c.CategoryId = null;
+            c.Category = null;
+        }
+        ShowCategories();
+        IsDirty = true;
+    }
+
+    // ---- Presets ----
+
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(HasPreset))]
+    private Preset? _selectedPreset;
+
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(HasPresetAction))]
+    private Cue? _selectedAction;
+
+    /// <summary>Tab open in the right panel: 0 inspector, 1 presets, 2 categories, 3 connections.</summary>
+    [ObservableProperty] private int _tab;
+
+    public bool HasPreset => SelectedPreset is not null;
+    public bool HasPresetAction => SelectedAction is not null;
+
+    partial void OnSelectedPresetChanged(Preset? value) => SelectedAction = value?.Cues.FirstOrDefault();
+
+    /// <summary>Target pickers offer list cues and preset actions. Items leave one by one, so open pickers keep their choice.</summary>
+    private void SyncPickers()
+    {
+        var want = Show.AllCuesAndPresets().ToList();
+        var have = Converters.Shared.Rows;
+        var keep = want.ToHashSet();
+        for (var i = have.Count - 1; i >= 0; i--)
+            if (!keep.Contains(have[i])) have.RemoveAt(i);
+        for (var i = 0; i < want.Count; i++)
+        {
+            if (i < have.Count && have[i] == want[i]) continue;
+            var at = have.IndexOf(want[i]);
+            if (at < 0) have.Insert(i, want[i]);
+            else have.Move(at, i);
+        }
+    }
+
+    private string FreePresetName(string wanted)
+    {
+        var name = wanted;
+        for (var i = 2; Show.Presets.Any(p => p.Name.Equals(name, StringComparison.OrdinalIgnoreCase)); i++) name = $"{wanted} {i}";
+        return name;
+    }
+
+    [RelayCommand]
+    private void NewPreset()
+    {
+        var preset = new Preset { Name = FreePresetName("New preset") };
+        Show.Presets.Add(preset);
+        SelectedPreset = preset;
+        IsDirty = true;
+    }
+
+    [RelayCommand]
+    private void DeletePreset()
+    {
+        if (SelectedPreset is not { } preset) return;
+        var used = Show.AllCues().OfType<PresetCue>().Where(c => c.PresetId == preset.Id).ToList();
+        if (used.Count > 0)
+        {
+            StatusText = $"{preset.Name} is used by {used.Count} cue(s), first in {used[0].Number}. Delete those first.";
+            return;
+        }
+        SelectedPreset = null;
+        Show.Presets.Remove(preset);
+        SyncPickers();
+        IsDirty = true;
+    }
+
+    [RelayCommand]
+    private void UsePreset(Preset? preset)
+    {
+        if (preset is not null) Insert(new PresetCue { Preset = preset });
+    }
+
+    [RelayCommand]
+    private void AddPresetAction(string kind)
+    {
+        if (SelectedPreset is not { } preset) return;
+        var action = NewCue(kind);
+        if (action is TargetedCue t) t.Target = null;
+        preset.Cues.Add(action);
+        SyncPickers();
+        SelectedAction = action;
+        IsDirty = true;
+        if (action is AudioCue a) _ = BrowseAudioAsync(a);
+        if (action is PlaylistCue p) _ = BrowseFolder(p);
+    }
+
+    [RelayCommand]
+    private void DeletePresetAction()
+    {
+        if (SelectedPreset is not { } preset || SelectedAction is not { } action) return;
+        var i = preset.Cues.IndexOf(action);
+        preset.Cues.Remove(action);
+        foreach (var t in Show.AllCuesAndPresets().OfType<TargetedCue>().Where(t => t.Target == action)) t.Target = null;
+        SyncPickers();
+        SelectedAction = preset.Cues.Count == 0 ? null : preset.Cues[Math.Clamp(i, 0, preset.Cues.Count - 1)];
+        IsDirty = true;
+    }
+
+    [RelayCommand]
+    private void EditPreset(Preset? preset)
+    {
+        if (preset is null) return;
+        SelectedPreset = preset;
+        Tab = 1;
+    }
+
+    /// <summary>Turns the selected play-all group, or a single cue, into a preset and uses it in that place.</summary>
+    [RelayCommand]
+    private void SaveAsPreset()
+    {
+        if (SelectedCue is not { } cue) return;
+        if (cue is PresetCue || PresetExpander.HasNestedPreset([cue]))
+        {
+            StatusText = "A preset cannot contain another preset";
+            return;
+        }
+        if (cue is GroupCue { Mode: GroupMode.StepThrough })
+        {
+            StatusText = "Only a group that plays all at once can become a preset";
+            return;
+        }
+        if (cue is GroupCue { Children.Count: 0 })
+        {
+            StatusText = "This group is empty";
+            return;
+        }
+        var actions = cue is GroupCue g ? g.Children.ToList() : [cue];
+        var preset = new Preset { Name = FreePresetName(cue.DisplayName) };
+        foreach (var c in PresetExpander.Copy(actions)) preset.Cues.Add(c);
+        Show.Presets.Add(preset);
+        Show.ResolveTargets();
+
+        var placed = Replace(cue, preset);
+        var same = SameGroups(preset).Count;
+        Changed();
+        // The list drops a selection it does not hold yet, so select after the rows are built.
+        if (placed is not null) SelectedCue = placed;
+        SelectedPreset = preset;
+        StatusText = placed is null ? $"Saved preset {preset.Name}. The cue stays, because another cue targets it"
+            : same > 0 ? $"Saved preset {preset.Name}. {same} other group(s) do the same: use Replace identical groups"
+            : $"Saved preset {preset.Name}";
+    }
+
+    private List<GroupCue> SameGroups(Preset preset) =>
+        Show.AllCues().OfType<GroupCue>().Where(g => PresetExpander.Matches(preset, g)).ToList();
+
+    [RelayCommand]
+    private void ReplaceSameGroups()
+    {
+        if (SelectedPreset is not { } preset) return;
+        var standby = SelectedCue;
+        var done = 0;
+        foreach (var g in SameGroups(preset))
+        {
+            var holdsStandby = standby is not null && (standby == g || IsInside(standby, g));
+            if (Replace(g, preset) is not { } placed) continue;
+            done++;
+            if (holdsStandby) standby = placed;
+        }
+        Changed();
+        SelectedCue = standby;
+        StatusText = done == 0 ? "No other group does exactly the same" : $"Replaced {done} group(s) with {preset.Name}";
+    }
+
+    // Returns null and changes nothing when a cue elsewhere targets the old one.
+    private PresetCue? Replace(Cue old, Preset preset)
+    {
+        bool Within(Cue c) => c == old || old is GroupCue g && IsInside(c, g);
+        if (Show.AllCuesAndPresets().OfType<TargetedCue>().Any(t => t.Target is { } to && Within(to) && !Within(t))) return null;
+        if (Show.ContainerOf(old) is not { } list) return null;
+        var cue = new PresetCue
+        {
+            Preset = preset, Number = old.Number, Name = old.Name == preset.Name ? "" : old.Name, Notes = old.Notes,
+            PreWait = old is GroupCue ? old.PreWait : 0, PostWait = old.PostWait, Continue = old.Continue,
+            CategoryId = old.CategoryId, Category = old.Category,
+        };
+        list[list.IndexOf(old)] = cue;
+        return cue;
+    }
+
+    // ---- Moving in what plays ----
+
+    [ObservableProperty] private string _playFromText = "0:00";
+
+    /// <summary>Reads "90", "1:30" or "1:02:30" as seconds.</summary>
+    public static double? ParseTime(string? text)
+    {
+        double total = 0;
+        foreach (var part in (text ?? "").Trim().Replace(',', '.').Split(':'))
+        {
+            if (!double.TryParse(part, NumberStyles.AllowDecimalPoint, CultureInfo.InvariantCulture, out var n)) return null;
+            total = total * 60 + n;
+        }
+        return total;
+    }
+
+    /// <summary>Plays the cue from the typed time. A cue that already plays jumps there.</summary>
+    [RelayCommand]
+    private void PlayFrom(Cue? cue)
+    {
+        if (cue is null) return;
+        if (ParseTime(PlayFromText) is not { } seconds)
+        {
+            StatusText = "Type a time such as 1:30";
+            return;
+        }
+        if (IsPlanning)
+        {
+            StatusText = "Planning mode: GO is off";
+            return;
+        }
+        if (!Engine.Seek(cue, seconds)) Engine.GoFrom(cue, seconds);
+        StatusText = $"{cue.Number} {cue.DisplayName} from {PlayFromText}";
+    }
+
+    [RelayCommand]
+    private void RestartPlaying(object? item) => Jump(item, _ => 0);
+
+    [RelayCommand]
+    private void NextTrack(Cue? cue)
+    {
+        if (cue is not null) Engine.SkipTrack(cue, 1);
+    }
+
+    [RelayCommand]
+    private void PreviousTrack(Cue? cue)
+    {
+        if (cue is not null) Engine.SkipTrack(cue, -1);
+    }
+
+    [RelayCommand]
+    private void BackPlaying(object? item) => Jump(item, at => at - 10);
+
+    [RelayCommand]
+    private void ForwardPlaying(object? item) => Jump(item, at => at + 10);
+
+    /// <summary>Jumps to a share of the length, 0 to 1. It does nothing for endless items.</summary>
+    public void JumpToFraction(object? item, double fraction)
+    {
+        var length = item switch { ObsMedia m => m.Length, Cue c => c.Duration ?? 0, _ => 0 };
+        if (length > 0) Jump(item, _ => length * Math.Clamp(fraction, 0, 1));
+    }
+
+    private async void Jump(object? item, Func<double, double> to)
+    {
+        try
+        {
+            switch (item)
+            {
+                case Cue cue:
+                    Engine.Seek(cue, to(cue.Elapsed));
+                    break;
+                case ObsMedia film:
+                    var at = Math.Max(0, to(film.Position));
+                    if (at == 0) await film.Client.MediaAsync(film.Input, "RESTART");
+                    else await film.Client.SeekMediaAsync(film.Input, film.Length > 0 ? Math.Min(at, film.Length) : at);
+                    break;
+            }
+        }
+        catch (Exception ex)
+        {
+            StatusText = $"Could not move playback: {ex.Message}";
+        }
+    }
+
+    [RelayCommand]
+    private async Task PauseFilm(ObsMedia? film)
+    {
+        if (film is null) return;
+        try
+        {
+            await film.Client.MediaAsync(film.Input, film.IsPlaying ? "PAUSE" : "PLAY");
+        }
+        catch (Exception ex)
+        {
+            StatusText = $"Could not pause {film.Input}: {ex.Message}";
+        }
+    }
+}

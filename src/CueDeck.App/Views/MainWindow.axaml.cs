@@ -153,6 +153,22 @@ public partial class MainWindow : Window
         }
     }
 
+    private void OnJumpBar(object? sender, PointerPressedEventArgs e)
+    {
+        if (sender is not Control bar || bar.Bounds.Width <= 0) return;
+        Vm.JumpToFraction(bar.DataContext, e.GetPosition(bar).X / bar.Bounds.Width);
+        e.Handled = true;
+    }
+
+    private void PickColor(object? sender, RoutedEventArgs e)
+    {
+        if (sender is not Button { DataContext: string color } button) return;
+        var category = button.GetVisualAncestors().OfType<Control>().Select(c => c.DataContext).OfType<Category>().FirstOrDefault();
+        if (category is null) return;
+        category.Color = color;
+        Vm.IsDirty = true;
+    }
+
     private void ClearTarget(object? sender, RoutedEventArgs e)
     {
         if ((sender as Control)?.DataContext is TargetedCue t) t.Target = null;

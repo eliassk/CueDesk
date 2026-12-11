@@ -135,6 +135,17 @@
     <Setter Property="Foreground" Value="{StaticResource DeckDanger}" />
   </Style>
 
+  <!-- Playback bar that is clicked to jump. The template's own track is a hairline, so it is redrawn. -->
+  <Style Selector="ProgressBar.seek">
+    <Setter Property="Template">
+      <ControlTemplate>
+        <Border Height="8" CornerRadius="4" Background="{StaticResource DeckLine}" ClipToBounds="True">
+          <Border x:Name="PART_Indicator" CornerRadius="4" HorizontalAlignment="Left" Background="{TemplateBinding Foreground}" />
+        </Border>
+      </ControlTemplate>
+    </Setter>
+  </Style>
+
   <!-- Per-row play button -->
   <Style Selector="Button.play">
     <Setter Property="Width" Value="30" />

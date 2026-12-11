@@ -22,6 +22,19 @@ public static class ShowPackage
         if (File.Exists(packagePath)) File.Delete(packagePath);
         using var zip = ZipFile.Open(packagePath, ZipArchiveMode.Create);
 
+        var folders = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
+        string AddFolder(string src)
+        {
+            src = Path.TrimEndingDirectorySeparator(src);
+            if (folders.TryGetValue(src, out var entry)) return entry;
+            var files = Audio.AudioFiles.InFolder(src);
+            if (files.Count == 0) missing.Add(src);
+            entry = UniqueEntry(folders.Values.Concat(used.Values), Path.GetFileName(src));
+            folders[src] = entry;
+            foreach (var f in files) zip.CreateEntryFromFile(f, $"{entry}/{Path.GetFileName(f)}", CompressionLevel.NoCompression);
+            return entry;
+        }
+
         // Rewrites audio paths in the JSON copy only; the open show keeps its own paths.
         void Rewrite(System.Text.Json.Nodes.JsonArray? cues)
         {
@@ -38,17 +51,21 @@ public static class ShowPackage
                     }
                     if (!used.TryGetValue(src, out var entry))
                     {
-                        entry = UniqueEntry(used.Values, Path.GetFileName(src));
+                        entry = UniqueEntry(used.Values.Concat(folders.Values), Path.GetFileName(src));
                         used[src] = entry;
                         zip.CreateEntryFromFile(src, entry, CompressionLevel.NoCompression);
                     }
                     node["filePath"] = entry;
                 }
+                if (node["type"]?.GetValue<string>() == "playlist" && node["folder"]?.GetValue<string>() is { Length: > 0 } folder)
+                    node["folder"] = AddFolder(show.ResolveMedia(folder));
                 Rewrite(node["children"] as System.Text.Json.Nodes.JsonArray);
             }
         }
 
         Rewrite(json["cues"] as System.Text.Json.Nodes.JsonArray);
+        foreach (var preset in json["presets"] as System.Text.Json.Nodes.JsonArray ?? [])
+            Rewrite(preset?["cues"] as System.Text.Json.Nodes.JsonArray);
         using (var w = new StreamWriter(zip.CreateEntry(ShowEntry).Open()))
             w.Write(json.ToJsonString(new System.Text.Json.JsonSerializerOptions { WriteIndented = true }));
         return missing;

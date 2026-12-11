@@ -16,6 +16,8 @@ public static class Ui
 public sealed class CueEngine(AudioRouter? audio, Connections connections)
 {
     private readonly ConcurrentDictionary<Guid, Running> _running = new();
+    // Actions each running preset cue built, so a stop or fade on the cue reaches them.
+    private readonly ConcurrentDictionary<Guid, IReadOnlyList<Cue>> _expanded = new();
     private CancellationTokenSource _all = new();
 
     public Show Show { get; set; } = new();
@@ -26,6 +28,27 @@ public sealed class CueEngine(AudioRouter? audio, Connections connections)
 
     /// <summary>Fires the cue and whatever its continue mode chains after it.</summary>
     public void Go(Cue cue) => _ = FireAsync(cue, _all.Token);
+
+    /// <summary>Fires the cue with its audio starting part-way in.</summary>
+    public void GoFrom(Cue cue, double seconds) => _ = FireAsync(cue, _all.Token, startAt: Math.Max(0, seconds));
+
+    /// <summary>
+    /// Moves the cue's playing audio to a position in seconds. Zero restarts it. Chained cues do not fire again.
+    /// Returns false when the cue plays nothing.
+    /// </summary>
+    public bool Seek(Cue cue, double seconds)
+    {
+        seconds = Math.Max(0, seconds);
+        if (cue.Duration is { } d) seconds = Math.Min(seconds, d);
+        var runs = Subtree(cue).Select(c => _running.GetValueOrDefault(c.Id)).OfType<Running>().ToList();
+        if (runs.All(r => r.Players.IsEmpty)) return false;
+        foreach (var r in runs)
+        {
+            foreach (var p in r.Players) p.SeekTo(seconds);
+            r.MoveClock(seconds);
+        }
+        return true;
+    }
 
     /// <summary>The cue the playhead moves to after GO on <paramref name="cue"/>: past the whole continue chain.</summary>
     public Cue? NextAfterGo(Cue cue, IReadOnlyList<Cue> flatRows)
@@ -71,9 +94,11 @@ public sealed class CueEngine(AudioRouter? audio, Connections connections)
         return i >= 0 && i + 1 < list.Count ? list[i + 1] : null;
     }
 
-    private async Task FireAsync(Cue cue, CancellationToken showToken, bool chain = true)
+    /// <summary>Runs one cue. Returns the error when its action failed, else null.</summary>
+    private async Task<Exception?> FireAsync(Cue cue, CancellationToken showToken, bool chain = true, Running? parent = null, double startAt = 0)
     {
-        var run = new Running(cue, CancellationTokenSource.CreateLinkedTokenSource(showToken));
+        var run = new Running(cue, CancellationTokenSource.CreateLinkedTokenSource(showToken), parent, startAt);
+        Exception? failure = null;
         // A cue fired again while still running replaces its previous instance.
         if (_running.TryGetValue(cue.Id, out var previous)) previous.Stop(0.05);
         _running[cue.Id] = run;
@@ -105,6 +130,7 @@ public sealed class CueEngine(AudioRouter? audio, Connections connections)
         }
         catch (Exception ex)
         {
+            failure = ex;
             Ui.Post(() => { cue.State = CueState.Error; cue.Error = ex.Message; });
             CueFailed?.Invoke(cue, ex);
             // A failed cue MUST NOT break the chain; the operator may rely on the cues after it.
@@ -117,6 +143,7 @@ public sealed class CueEngine(AudioRouter? audio, Connections connections)
         }
 
         if (continued is not null) await continued;
+        return failure;
     }
 
     private async Task ContinueAfter(Cue next, double postWait, CancellationToken ct)
@@ -139,11 +166,15 @@ public sealed class CueEngine(AudioRouter? audio, Connections connections)
             case AudioCue a:
                 if (audio is null) throw new InvalidOperationException("Audio output is not available.");
                 var player = audio.Play(Show.ResolveMedia(a.FilePath),
-                    new PlaybackSettings(a.VolumeDb, a.FadeIn, a.FadeOut, a.Loop, a.StartTrim, a.EndTrim), a.OutputDevice);
+                    new PlaybackSettings(a.VolumeDb, a.FadeIn, a.FadeOut, a.Loop, a.StartTrim, a.EndTrim), a.OutputDevice, run.StartAt);
                 run.Players.Add(player);
                 await using (ct.Register(() => player.Stop(run.StopFade)))
                     await player.Completed;
                 ct.ThrowIfCancellationRequested();
+                break;
+
+            case PlaylistCue p:
+                await PlayFolderAsync(p, run, ct);
                 break;
 
             case FadeCue f:
@@ -156,7 +187,7 @@ public sealed class CueEngine(AudioRouter? audio, Connections connections)
             case StopCue s:
                 if (s.Target is null)
                 {
-                    foreach (var r in _running.Values.Where(r => r != run)) r.Stop(s.FadeTime);
+                    foreach (var r in _running.Values.Where(r => r.Root != run.Root)) r.Stop(s.FadeTime);
                 }
                 else StopTarget(s.Target, s.FadeTime);
                 if (s.FadeTime > 0) await Task.Delay(TimeSpan.FromSeconds(s.FadeTime), ct);
@@ -167,7 +198,23 @@ public sealed class CueEngine(AudioRouter? audio, Connections connections)
                 break;
 
             case GroupCue g:
-                await Task.WhenAll(g.Children.Select(c => FireChildAsync(c, ct)));
+                await Task.WhenAll(g.Children.Select(c => FireChildAsync(c, run, ct)));
+                break;
+
+            case PresetCue pc:
+                var actions = PresetExpander.Expand(Show, pc);
+                _expanded[pc.Id] = actions;
+                try
+                {
+                    var results = await Task.WhenAll(actions.Select(c => FireChildAsync(c, run, ct)));
+                    ct.ThrowIfCancellationRequested();
+                    // The actions have no row of their own, so the preset cue MUST show their error.
+                    if (results.FirstOrDefault(r => r is not null) is { } failed) throw new InvalidOperationException(failed.Message, failed);
+                }
+                finally
+                {
+                    _expanded.TryRemove(new KeyValuePair<Guid, IReadOnlyList<Cue>>(pc.Id, actions));
+                }
                 break;
 
             case ObsCue o:
@@ -191,8 +238,72 @@ public sealed class CueEngine(AudioRouter? audio, Connections connections)
         }
     }
 
+    private async Task PlayFolderAsync(PlaylistCue cue, Running run, CancellationToken ct)
+    {
+        if (audio is null) throw new InvalidOperationException("Audio output is not available.");
+        if (string.IsNullOrEmpty(cue.Folder)) throw new InvalidOperationException("Choose a folder first.");
+        var folder = Show.ResolveMedia(cue.Folder);
+        var tracks = AudioFiles.InFolder(folder).ToArray();
+        if (tracks.Length == 0) throw new InvalidOperationException($"No audio files in {folder}.");
+        if (cue.Shuffle) Random.Shared.Shuffle(tracks);
+
+        try
+        {
+            AudioPlayer? last = null;
+            var failed = 0;
+            for (var i = 0; ;)
+            {
+                var step = 1;
+                try
+                {
+                    var settings = new PlaybackSettings(cue.VolumeDb, last is null ? cue.FadeIn : 0, 0, false, 0, 0);
+                    var player = audio.Play(tracks[i], settings, cue.OutputDevice, last is null ? run.StartAt : 0, last);
+                    failed = 0;
+                    run.TrackStep = 0;
+                    run.Players.Clear();
+                    run.Players.Add(player);
+                    run.MoveClock(last is null ? run.StartAt : 0);
+                    last = player;
+                    var title = Path.GetFileNameWithoutExtension(tracks[i]);
+                    Ui.Post(() => { cue.NowPlaying = title; cue.TrackLength = player.Length; });
+                    await using (ct.Register(() => player.Stop(run.StopFade)))
+                        await player.Completed;
+                    ct.ThrowIfCancellationRequested();
+                    if (player.WasStopped) return;
+                    if (run.TrackStep != 0) step = run.TrackStep;
+                }
+                catch (Exception ex) when (ex is not OperationCanceledException)
+                {
+                    // One bad file MUST NOT end the music. A folder of only bad files fails.
+                    if (++failed >= tracks.Length) throw;
+                }
+
+                i += step;
+                if (i < 0) i = cue.Loop ? tracks.Length - 1 : 0;
+                if (i < tracks.Length) continue;
+                if (!cue.Loop) return;
+                i = 0;
+                if (cue.Shuffle) Random.Shared.Shuffle(tracks);
+            }
+        }
+        finally
+        {
+            Ui.Post(() => { cue.NowPlaying = null; cue.TrackLength = null; });
+        }
+    }
+
+    /// <summary>Moves a playing playlist by whole tracks: 1 next, -1 previous.</summary>
+    public void SkipTrack(Cue cue, int step)
+    {
+        foreach (var r in Subtree(cue).Select(c => _running.GetValueOrDefault(c.Id)).OfType<Running>().Where(r => r.Cue is PlaylistCue))
+        {
+            r.TrackStep = step;
+            foreach (var p in r.Players) p.Cut();
+        }
+    }
+
     // Group children fire together; their own continue modes are ignored inside a group.
-    private Task FireChildAsync(Cue child, CancellationToken ct) => FireAsync(child, ct, chain: false);
+    private Task<Exception?> FireChildAsync(Cue child, Running parent, CancellationToken ct) => FireAsync(child, ct, chain: false, parent, parent.StartAt);
 
     /// <summary>Stops one cue and everything inside it.</summary>
     public void Stop(Cue target, double fade = 0) => StopTarget(target, fade);
@@ -209,9 +320,12 @@ public sealed class CueEngine(AudioRouter? audio, Connections connections)
         return Subtree(target).SelectMany(c => _running.TryGetValue(c.Id, out var r) ? r.Players : []);
     }
 
-    private static IEnumerable<Cue> Subtree(Cue c)
+    private IEnumerable<Cue> Subtree(Cue c)
     {
         yield return c;
+        if (c is PresetCue && _expanded.TryGetValue(c.Id, out var actions))
+            foreach (var a in actions.SelectMany(Subtree))
+                yield return a;
         if (c is GroupCue g)
             foreach (var child in g.Children.SelectMany(Subtree))
                 yield return child;
@@ -222,8 +336,9 @@ public sealed class CueEngine(AudioRouter? audio, Connections connections)
     {
         foreach (var r in _running.Values)
         {
-            var e = r.Clock.Elapsed.TotalSeconds;
+            var e = r.Elapsed;
             var cue = r.Cue;
+            cue.CanSeek = PlayersOf(cue).Any();
             cue.Elapsed = e;
             cue.Progress = cue.Duration is { } d && d > 0 ? Math.Clamp(e / d, 0, 1) : 0;
         }
@@ -235,13 +350,29 @@ public sealed class CueEngine(AudioRouter? audio, Connections connections)
         if (state != CueState.Running) { cue.Progress = state == CueState.Done ? 1 : 0; }
     });
 
-    private sealed class Running(Cue cue, CancellationTokenSource cts)
+    private sealed class Running(Cue cue, CancellationTokenSource cts, Running? parent, double startAt)
     {
+        private double _offset = startAt;
+
+        /// <summary>Position the audio starts from, in seconds.</summary>
+        public double StartAt { get; } = startAt;
+        public double Elapsed => _offset + Clock.Elapsed.TotalSeconds;
+
+        public void MoveClock(double seconds)
+        {
+            _offset = seconds;
+            Clock.Restart();
+        }
+
+        /// <summary>The outermost cue of this firing. "Stop everything" spares cues fired together with it.</summary>
+        public Running Root => parent?.Root ?? this;
         public Cue Cue { get; } = cue;
         public CancellationTokenSource Cts { get; } = cts;
         public Stopwatch Clock { get; } = new();
         public ConcurrentBag<AudioPlayer> Players { get; } = [];
         public double StopFade { get; private set; }
+        /// <summary>Tracks to move by when the current one is cut. Zero means it ended by itself.</summary>
+        public volatile int TrackStep;
 
         public void Stop(double fade)
         {

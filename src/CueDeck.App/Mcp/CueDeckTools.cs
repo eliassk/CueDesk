@@ -20,13 +20,17 @@ public sealed class CueDeckTools(MainViewModel vm)
         "Fields use the show file's camelCase names. Common: name, notes, preWait, postWait (seconds), " +
         "continue (DoNotContinue | AutoContinue | AutoFollow). " +
         "audio: filePath, outputDevice, volumeDb, fadeIn, fadeOut, loop, startTrim, endTrim. " +
+        "playlist (plays a folder of audio files in name order): folder, loop, shuffle, outputDevice, volumeDb, fadeIn. " +
         "fade: targetNumber, targetVolumeDb, fadeTime, stopAtEnd. stop: targetNumber (omit for all), fadeTime. " +
         "wait: waitTime. obs: connection, action (SetProgramScene | SetPreviewScene | StudioTransition | ShowSource | HideSource | " +
-        "MuteInput | UnmuteInput | SetInputVolume | StartStream | StopStream | StartRecord | StopRecord), sceneName, sourceName, volumeDb. " +
-        "atem: connection, action (CutToProgram | SetPreview | Cut | Auto), source (int: 1-8 inputs, 1000 bars, 3010 MP1), mixEffect. " +
+        "MuteInput | UnmuteInput | SetInputVolume | RestartMedia | PlayMedia | PauseMedia | SeekMedia | StartStream | StopStream | StartRecord | StopRecord), sceneName, sourceName, volumeDb, mediaTime (seconds, for SeekMedia). " +
+        "atem: connection, action (CutToProgram | SetPreview | Cut | Auto | SetAux), source (int: 1-8 inputs, 1000 bars, 3010 MP1), mixEffect, aux (from 1, for SetAux). " +
         "song: connection, action (ShowSong | GoToNumber | NextSlide | PreviousSlide | NextSetlistSong | PreviousSetlistSong | " +
         "LoadSetlist | Blank | Unblank | Clear), songId, songTitle, slide, collection, songNumber, setlistName. " +
-        "light: connection, action (Go | Activate | Release | SetLevel | Pause | Back), playback, level (percent).";
+        "light: connection, action (Go | Activate | Release | SetLevel | FadeLevel | FlashOn | FlashOff | JumpToCue | Pause | Back), playback, level (percent), fadeTime, fadeFrom, cueNumber. " +
+        "group: mode (PlayAll | StepThrough), collapsed. " +
+        "preset: preset (name of a saved preset), values (object filling the preset's blanks, e.g. {\"scene\":\"Quiz\"}). " +
+        "Any cue: category (name of a category, empty for none; children take their group's category).";
 
     [McpServerTool(Name = "get_show"), Description("Returns the open show: every cue with its number, type and settings, plus the OBS, ATEM, SongPresentation and QuickQ connections and the cue on standby.")]
     public Task<string> GetShow() => OnUi(() =>
@@ -39,6 +43,8 @@ public sealed class CueDeckTools(MainViewModel vm)
             ["path"] = vm.ShowPath,
             ["standby"] = vm.SelectedCue?.Number,
             ["cues"] = cues,
+            ["presets"] = new JsonArray(vm.Show.Presets.Select(DescribePreset).ToArray()),
+            ["categories"] = new JsonArray(vm.Show.Categories.Select(c => (JsonNode)new JsonObject { ["name"] = c.Name, ["color"] = c.Color }).ToArray()),
             ["obs"] = new JsonArray(vm.Connections.Obs.Select(o => (JsonNode)new JsonObject
             {
                 ["name"] = o.Name, ["status"] = o.Status.ToString(), ["scenes"] = new JsonArray(o.Scenes.Select(s => (JsonNode)s).ToArray()),
@@ -63,7 +69,7 @@ public sealed class CueDeckTools(MainViewModel vm)
 
     [McpServerTool(Name = "add_cue"), Description("Adds a cue and returns it. " + FieldsHelp)]
     public Task<string> AddCue(
-        [Description("Cue type: audio, fade, stop, wait, group, memo, obs, atem, song or light.")] string type,
+        [Description("Cue type: audio, playlist, fade, stop, wait, group, memo, obs, atem, song, light or preset.")] string type,
         [Description("Cue settings as a JSON object, e.g. {\"name\":\"Walk-in\",\"filePath\":\"media/walkin.wav\",\"loop\":true}.")] JsonObject? fields = null,
         [Description("Put the new cue after the cue with this number. Omit to add at the end.")] string? after = null,
         [Description("Put the new cue inside the group with this number.")] string? intoGroup = null) => OnUi(() =>
@@ -79,6 +85,7 @@ public sealed class CueDeckTools(MainViewModel vm)
         else
             vm.Show.Cues.Add(cue);
 
+        vm.Show.ResolveTargets();
         vm.StructureChanged();
         return Describe(cue).ToJsonString(Pretty);
     });
@@ -91,7 +98,8 @@ public sealed class CueDeckTools(MainViewModel vm)
         var cue = Find(number) ?? throw new ArgumentException($"No cue numbered {number}.");
         var json = JsonSerializer.SerializeToNode<Cue>(cue, ShowFile.Options)!.AsObject();
         foreach (var (key, value) in fields)
-            if (key != "type" && key != "targetNumber") json[key] = value?.DeepClone();
+            if (key is not ("type" or "targetNumber" or "preset" or "values" or "category")) json[key] = value?.DeepClone();
+        ApplyReferences(json, fields);
         if (fields["targetNumber"] is { } t) json["targetId"] = TargetId(t);
 
         var updated = JsonSerializer.Deserialize<Cue>(json.ToJsonString(), ShowFile.Options)!;
@@ -140,6 +148,63 @@ public sealed class CueDeckTools(MainViewModel vm)
         }
         vm.StructureChanged();
         return $"Moved cue {number}.";
+    });
+
+    [McpServerTool(Name = "save_preset"), Description("Creates a preset, or replaces the actions of the preset with this name; every preset cue using it changes too. " +
+        "All actions fire together when a preset cue runs. Text fields (name, sceneName, sourceName, setlistName, songNumber, cueNumber) may hold blanks such as {scene}, filled in by each preset cue's values.")]
+    public Task<string> SavePreset(
+        [Description("Preset name.")] string name,
+        [Description("Actions as a JSON array of cue objects, each with type and its fields, e.g. [{\"type\":\"obs\",\"connection\":\"OBS Films\",\"sceneName\":\"{scene}\"}].")] JsonArray actions) => OnUi(() =>
+    {
+        var built = actions.OfType<JsonObject>().Select(a =>
+            Build(a["type"]?.ToString() ?? throw new ArgumentException("Every action needs a type."), a)).ToList();
+        if (built.Count == 0) throw new ArgumentException("Give at least one action.");
+        if (PresetExpander.HasNestedPreset(built)) throw new ArgumentException("A preset cannot contain another preset.");
+        var preset = vm.Show.Presets.FirstOrDefault(p => p.Name.Equals(name, StringComparison.OrdinalIgnoreCase));
+        if (preset is null) vm.Show.Presets.Add(preset = new Preset { Name = name });
+        if (vm.SelectedPreset == preset) vm.SelectedPreset = null;
+        preset.Cues.Clear();
+        foreach (var c in built) preset.Cues.Add(c);
+        vm.Show.ResolveTargets();
+        foreach (var c in vm.Show.AllCues().OfType<PresetCue>().Where(c => c.Preset == preset)) c.SyncValues();
+        vm.StructureChanged();
+        return DescribePreset(preset).ToJsonString(Pretty);
+    });
+
+    [McpServerTool(Name = "delete_preset"), Description("Deletes a preset that no cue uses.")]
+    public Task<string> DeletePreset([Description("Preset name.")] string name) => OnUi(() =>
+    {
+        var preset = FindPreset(name);
+        var used = vm.Show.AllCues().OfType<PresetCue>().Where(c => c.PresetId == preset.Id).Select(c => c.Number).ToList();
+        if (used.Count > 0) throw new ArgumentException($"Cues {string.Join(", ", used)} use this preset.");
+        if (vm.SelectedPreset == preset) vm.SelectedPreset = null;
+        vm.Show.Presets.Remove(preset);
+        vm.StructureChanged();
+        return $"Deleted preset {preset.Name}.";
+    });
+
+    [McpServerTool(Name = "save_category"), Description("Creates a category or changes its colour. Rows of cues in the category show the colour.")]
+    public Task<string> SaveCategory(
+        [Description("Category name, e.g. Song or Film.")] string name,
+        [Description("Colour as #RRGGBB.")] string color) => OnUi(() =>
+    {
+        if (!System.Text.RegularExpressions.Regex.IsMatch(color, "^#[0-9A-Fa-f]{6}$")) throw new ArgumentException("Give the colour as #RRGGBB.");
+        var category = vm.Show.Categories.FirstOrDefault(c => c.Name.Equals(name, StringComparison.OrdinalIgnoreCase));
+        if (category is null) vm.Show.Categories.Add(category = new Category { Name = name });
+        category.Color = color;
+        vm.IsDirty = true;
+        return $"Saved category {category.Name}.";
+    });
+
+    [McpServerTool(Name = "jump"), Description("Moves a playing audio cue to a time. 0 restarts it. A cue that is not playing starts from that time.")]
+    public Task<string> Jump(
+        [Description("Cue number.")] string number,
+        [Description("Seconds from the start of the cue.")] double seconds) => OnUi(() =>
+    {
+        if (vm.IsPlanning) throw new InvalidOperationException("CueDeck is in planning mode; GO is off.");
+        var cue = Find(number) ?? throw new ArgumentException($"No cue numbered {number}.");
+        if (!vm.Engine.Seek(cue, seconds)) vm.Engine.GoFrom(cue, seconds);
+        return $"Cue {number} plays from {seconds} s.";
     });
 
     [McpServerTool(Name = "renumber"), Description("Renumbers all cues 1, 2, 3… with children as 3.1, 3.2.")]
@@ -191,7 +256,8 @@ public sealed class CueDeckTools(MainViewModel vm)
     {
         var json = new JsonObject { ["type"] = type.ToLowerInvariant() };
         foreach (var (key, value) in fields)
-            if (key != "type" && key != "targetNumber" && key != "children") json[key] = value?.DeepClone();
+            if (key is not ("type" or "targetNumber" or "children" or "preset" or "values" or "category")) json[key] = value?.DeepClone();
+        ApplyReferences(json, fields);
         if (fields["targetNumber"] is { } t) json["targetId"] = TargetId(t);
         var cue = JsonSerializer.Deserialize<Cue>(json.ToJsonString(), ShowFile.Options)
                   ?? throw new ArgumentException($"Could not build a {type} cue.");
@@ -200,6 +266,32 @@ public sealed class CueDeckTools(MainViewModel vm)
         ProbeAudio(cue);
         return cue;
     }
+
+    private Preset FindPreset(string name) =>
+        vm.Show.Presets.FirstOrDefault(p => p.Name.Equals(name, StringComparison.OrdinalIgnoreCase))
+        ?? throw new ArgumentException($"No preset named {name}.");
+
+    // Names stand in for ids in tool calls, like targetNumber does.
+    private void ApplyReferences(JsonObject json, JsonObject fields)
+    {
+        if (fields["preset"] is { } p) json["presetId"] = FindPreset(p.ToString()).Id.ToString();
+        if (fields["values"] is JsonObject values)
+            json["values"] = new JsonArray(values.Select(v => (JsonNode)new JsonObject { ["name"] = v.Key, ["value"] = v.Value?.ToString() ?? "" }).ToArray());
+        if (fields.ContainsKey("category"))
+        {
+            var name = fields["category"]?.ToString() ?? "";
+            json["categoryId"] = name.Length == 0 ? null
+                : (vm.Show.Categories.FirstOrDefault(c => c.Name.Equals(name, StringComparison.OrdinalIgnoreCase))
+                   ?? throw new ArgumentException($"No category named {name}. Create it with save_category.")).Id.ToString();
+        }
+    }
+
+    private static JsonNode DescribePreset(Preset p) => new JsonObject
+    {
+        ["name"] = p.Name,
+        ["blanks"] = new JsonArray(p.Blanks().Select(b => (JsonNode)b).ToArray()),
+        ["actions"] = new JsonArray(p.Cues.Select(Describe).ToArray()),
+    };
 
     private void ProbeAudio(Cue cue)
     {
@@ -217,6 +309,14 @@ public sealed class CueDeckTools(MainViewModel vm)
         node["state"] = c.State.ToString();
         if (c.Error is not null) node["error"] = c.Error;
         if (c is TargetedCue { Target: { } target }) { node.Remove("targetId"); node["targetNumber"] = target.Number; }
+        node.Remove("categoryId");
+        if (c.Category is not null) node["category"] = c.Category.Name;
+        if (c is PresetCue pc)
+        {
+            node.Remove("presetId");
+            node["preset"] = pc.Preset?.Name;
+            node["values"] = new JsonObject(pc.Values.Select(v => KeyValuePair.Create(v.Name, (JsonNode?)v.Value)));
+        }
         if (c is GroupCue g)
         {
             node.Remove("children");

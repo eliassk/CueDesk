@@ -105,6 +105,10 @@ public sealed class Connections : IAsyncDisposable
                 await obs.RequestAsync("SetInputVolume",
                     new() { ["inputName"] = cue.SourceName, ["inputVolumeDb"] = cue.VolumeDb }, ct);
                 break;
+            case ObsAction.RestartMedia: await obs.MediaAsync(cue.SourceName, "RESTART", ct); break;
+            case ObsAction.PlayMedia: await obs.MediaAsync(cue.SourceName, "PLAY", ct); break;
+            case ObsAction.PauseMedia: await obs.MediaAsync(cue.SourceName, "PAUSE", ct); break;
+            case ObsAction.SeekMedia: await obs.SeekMediaAsync(cue.SourceName, cue.MediaTime, ct); break;
             case ObsAction.StartStream: await obs.RequestAsync("StartStream", null, ct); break;
             case ObsAction.StopStream: await obs.RequestAsync("StopStream", null, ct); break;
             case ObsAction.StartRecord: await obs.RequestAsync("StartRecord", null, ct); break;

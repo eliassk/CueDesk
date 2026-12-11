@@ -35,7 +35,6 @@ public sealed partial class MainViewModel : ObservableObject
         }
 
         Converters.DeviceConverter.Devices = AudioDevices;
-        Converters.Shared.Rows = Rows;
         Engine = new CueEngine(_audio, Connections);
         Engine.CueFailed += (cue, ex) => Ui.Post(() => StatusText = $"Cue {cue.Number} failed: {ex.Message}");
         AtemSources.NamesChanged += () => Ui.Post(() => OnPropertyChanged(nameof(AtemSourceIds)));
@@ -61,12 +60,12 @@ public sealed partial class MainViewModel : ObservableObject
 
     private void SyncActive()
     {
-        var live = Rows.Where(c => c.State is CueState.Running or CueState.PreWait && c is not GroupCue).ToList();
+        var live = _allRows.Where(c => c.State is CueState.Running or CueState.PreWait && c is not GroupCue).ToList();
         for (var i = ActiveCues.Count - 1; i >= 0; i--)
             if (!live.Contains(ActiveCues[i])) ActiveCues.RemoveAt(i);
         foreach (var c in live)
             if (!ActiveCues.Contains(c)) ActiveCues.Add(c);
-        HasActive = ActiveCues.Count > 0;
+        HasActive = ActiveCues.Count > 0 || Connections.Obs.Any(o => o.Media.Count > 0);
     }
 
     [RelayCommand]
@@ -172,6 +171,9 @@ public sealed partial class MainViewModel : ObservableObject
 
     partial void OnSelectedCueChanged(Cue? oldValue, Cue? newValue)
     {
+        // Standby MUST stay visible, so a folded group around it opens.
+        if (newValue is not null) Reveal(newValue);
+        (newValue as PresetCue)?.SyncValues();
         if (oldValue is not null) oldValue.IsStandby = false;
         if (newValue is not null) newValue.IsStandby = true;
     }
@@ -185,7 +187,7 @@ public sealed partial class MainViewModel : ObservableObject
     {
         // Space calls Execute directly, so the planning check MUST live here too.
         if (IsPlanning || SelectedCue is not { } cue) return;
-        var next = Engine.NextAfterGo(cue, Rows);
+        var next = Engine.NextAfterGo(cue, _allRows);
         cue = CueEngine.EntryCue(cue);
         Engine.Go(cue);
         SelectedCue = next;
@@ -211,10 +213,19 @@ public sealed partial class MainViewModel : ObservableObject
     [RelayCommand]
     private void AddCue(string kind)
     {
-        Cue cue = kind switch
+        var cue = NewCue(kind);
+        Insert(cue);
+        if (cue is AudioCue a) _ = BrowseAudioAsync(a);
+        if (cue is PlaylistCue p) _ = BrowseFolder(p);
+    }
+
+    private Cue NewCue(string kind)
+    {
+        return kind switch
         {
             "Audio" => new AudioCue(),
-            "Fade" => new FadeCue { Target = SelectedCue is AudioCue or GroupCue ? SelectedCue : null },
+            "Playlist" => new PlaylistCue(),
+            "Fade" => new FadeCue { Target = SelectedCue is AudioCue or PlaylistCue or GroupCue ? SelectedCue : null },
             "Stop" => new StopCue(),
             "Wait" => new WaitCue(),
             "Group" => new GroupCue(),
@@ -224,14 +235,17 @@ public sealed partial class MainViewModel : ObservableObject
             "Song" => new SongCue { Connection = Show.SongConnections.FirstOrDefault()?.Name ?? "" },
             _ => new MemoCue(),
         };
+    }
 
+    /// <summary>Adds a cue after the selected one, or inside a selected group.</summary>
+    private void Insert(Cue cue)
+    {
         if (SelectedCue is GroupCue g) g.Children.Add(cue);
         else if (SelectedCue is { } sel && Show.ContainerOf(sel) is { } list) list.Insert(list.IndexOf(sel) + 1, cue);
         else Show.Cues.Add(cue);
 
         Changed();
         SelectedCue = cue;
-        if (cue is AudioCue a) _ = BrowseAudioAsync(a);
     }
 
     [RelayCommand]
@@ -367,7 +381,18 @@ public sealed partial class MainViewModel : ObservableObject
     }
 
     [RelayCommand]
-    private Task BrowseAudio() => SelectedCue is AudioCue a ? BrowseAudioAsync(a) : Task.CompletedTask;
+    private Task BrowseAudio(AudioCue? cue) => cue is { } a ? BrowseAudioAsync(a) : Task.CompletedTask;
+
+    [RelayCommand]
+    private async Task BrowseFolder(PlaylistCue? cue)
+    {
+        if (_top is null || cue is null) return;
+        var picked = await _top.StorageProvider.OpenFolderPickerAsync(new FolderPickerOpenOptions { Title = "Choose the music folder" });
+        if (picked is not [var folder] || folder.TryGetLocalPath() is not { } path) return;
+        cue.Folder = Show.BaseDirectory is { } b ? Path.GetRelativePath(b, path) : path;
+        IsDirty = true;
+        StatusText = AudioFiles.InFolder(path) is { Count: > 0 } files ? $"{files.Count} track(s) in {Path.GetFileName(path)}" : $"No audio files in {path}";
+    }
 
     private async Task BrowseAudioAsync(AudioCue cue)
     {
@@ -396,6 +421,9 @@ public sealed partial class MainViewModel : ObservableObject
     private void RebuildRows()
     {
         var keep = SelectedCue;
+        // A cue moved into a folded group MUST stay on standby, so open the groups around it.
+        if (keep is not null)
+            foreach (var g in Ancestors(keep)) g.Collapsed = false;
         Rows.Clear();
         void Add(IEnumerable<Cue> cues, int depth)
         {
@@ -403,10 +431,13 @@ public sealed partial class MainViewModel : ObservableObject
             {
                 c.Depth = depth;
                 Rows.Add(c);
-                if (c is GroupCue g) Add(g.Children, depth + 1);
+                if (c is GroupCue { Collapsed: false } g) Add(g.Children, depth + 1);
             }
         }
         Add(Show.Cues, 0);
+        _allRows = Show.AllCues().ToList();
+        ShowCategories();
+        SyncPickers();
         SelectedCue = keep is not null && Rows.Contains(keep) ? keep : Rows.FirstOrDefault();
     }
 
@@ -546,6 +577,7 @@ public sealed partial class MainViewModel : ObservableObject
         try
         {
             if (Show.Name == "Untitled show") Show.Name = Path.GetFileNameWithoutExtension(path);
+            foreach (var p in Show.AllCues().OfType<PresetCue>()) p.SyncValues();
             ShowFile.Save(Show, path);
             ShowPath = path;
             IsDirty = false;
@@ -585,6 +617,7 @@ public sealed partial class MainViewModel : ObservableObject
         show.SongConnections = Converters.Shared.SongConnections;
         Sync(Converters.Shared.LightConnections, show.LightConnections);
         show.LightConnections = Converters.Shared.LightConnections;
+        SelectedPreset = null;
         Show = show;
         ShowPath = path;
         Engine.Show = show;
@@ -593,7 +626,7 @@ public sealed partial class MainViewModel : ObservableObject
         IsDirty = false;
         OnPropertyChanged(nameof(Title));
 
-        foreach (var a in show.AllCues().OfType<AudioCue>().Where(a => a.FilePath.Length > 0))
+        foreach (var a in show.AllCuesAndPresets().OfType<AudioCue>().Where(a => a.FilePath.Length > 0))
         {
             var full = show.ResolveMedia(a.FilePath);
             _ = Task.Run(() => AudioFiles.ProbeLength(full)).ContinueWith(

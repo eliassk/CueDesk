@@ -11,10 +11,11 @@ public sealed class AudioRouter(IAudioBackend backend) : IDisposable
 
     public IAudioBackend Backend => backend;
 
-    public AudioPlayer Play(string path, PlaybackSettings settings, string? deviceId)
+    public AudioPlayer Play(string path, PlaybackSettings settings, string? deviceId, double startAt = 0, AudioPlayer? after = null)
     {
         var bus = _buses.GetOrAdd(deviceId ?? "", _ => Bus.Create(backend, string.IsNullOrEmpty(deviceId) ? null : deviceId));
-        var player = new AudioPlayer(path, settings, bus.Output.SampleRate);
+        var player = new AudioPlayer(path, settings, bus.Output.SampleRate, after);
+        if (startAt > 0) player.SeekTo(startAt);
         player.Completed.ContinueWith(_ => player.Dispose(), TaskScheduler.Default);
         bus.Mixer.AddMixerInput(player);
         return player;

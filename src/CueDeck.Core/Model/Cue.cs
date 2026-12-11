@@ -17,6 +17,7 @@ public enum CueState { Idle, PreWait, Running, Done, Error }
 
 [JsonPolymorphic(TypeDiscriminatorPropertyName = "type")]
 [JsonDerivedType(typeof(AudioCue), "audio")]
+[JsonDerivedType(typeof(PlaylistCue), "playlist")]
 [JsonDerivedType(typeof(FadeCue), "fade")]
 [JsonDerivedType(typeof(StopCue), "stop")]
 [JsonDerivedType(typeof(WaitCue), "wait")]
@@ -26,6 +27,7 @@ public enum CueState { Idle, PreWait, Running, Done, Error }
 [JsonDerivedType(typeof(AtemCue), "atem")]
 [JsonDerivedType(typeof(SongCue), "song")]
 [JsonDerivedType(typeof(LightCue), "light")]
+[JsonDerivedType(typeof(PresetCue), "preset")]
 public abstract partial class Cue : ObservableObject
 {
     public Guid Id { get; set; } = Guid.NewGuid();
@@ -36,6 +38,13 @@ public abstract partial class Cue : ObservableObject
     [ObservableProperty] private double _preWait;
     [ObservableProperty] private double _postWait;
     [ObservableProperty] private ContinueMode _continue;
+
+    public Guid? CategoryId { get; set; }
+
+    [ObservableProperty][property: JsonIgnore] private Category? _category;
+
+    /// <summary>The cue's own category, or the nearest one of the groups around it.</summary>
+    [ObservableProperty][property: JsonIgnore] private Category? _shownCategory;
 
     [JsonIgnore] public abstract string Kind { get; }
 
@@ -49,6 +58,12 @@ public abstract partial class Cue : ObservableObject
     [ObservableProperty][property: JsonIgnore] private string? _error;
     [ObservableProperty][property: JsonIgnore] private int _depth;
     [ObservableProperty][property: JsonIgnore] private bool _isStandby;
+
+    /// <summary>Title of the track a playlist plays now.</summary>
+    [ObservableProperty][property: JsonIgnore] private string? _nowPlaying;
+
+    /// <summary>True while the cue plays audio that can be restarted or moved.</summary>
+    [ObservableProperty][property: JsonIgnore] private bool _canSeek;
 
     /// <summary>Seconds left in the action, or null when the length is unknown.</summary>
     [JsonIgnore] public double? Remaining => Duration is { } d ? Math.Max(0, d - Elapsed) : null;
@@ -109,6 +124,32 @@ public partial class AudioCue : Cue
     partial void OnLoopChanged(bool value) => NotifyDisplay();
     partial void OnStartTrimChanged(double value) => NotifyDisplay();
     partial void OnEndTrimChanged(double value) => NotifyDisplay();
+}
+
+/// <summary>Plays every audio file in a folder, one after another.</summary>
+public partial class PlaylistCue : Cue
+{
+    [JsonIgnore] public override string Kind => "Playlist";
+
+    [ObservableProperty] private string _folder = "";
+    /// <summary>Output device id from the audio backend. Empty uses the default device.</summary>
+    [ObservableProperty] private string? _outputDevice = "";
+    [ObservableProperty] private double _volumeDb;
+    /// <summary>Fade-in of the first track.</summary>
+    [ObservableProperty] private double _fadeIn;
+    [ObservableProperty] private bool _loop = true;
+    [ObservableProperty] private bool _shuffle;
+
+    /// <summary>Length of the track playing now. Null while nothing plays.</summary>
+    [ObservableProperty][property: JsonIgnore] private double? _trackLength;
+
+    [JsonIgnore] public override double? Duration => TrackLength;
+
+    protected override string DefaultName() =>
+        string.IsNullOrEmpty(Folder) ? "Playlist" : Path.GetFileName(Path.TrimEndingDirectorySeparator(Folder));
+
+    partial void OnFolderChanged(string value) => NotifyDisplay();
+    partial void OnTrackLengthChanged(double? value) => NotifyDisplay();
 }
 
 /// <summary>Base for cues that act on another cue.</summary>
@@ -177,21 +218,24 @@ public partial class GroupCue : Cue
     /// </summary>
     [ObservableProperty] private GroupMode _mode;
 
+    /// <summary>Hides the children in the list. It changes nothing about playback.</summary>
+    [ObservableProperty] private bool _collapsed;
+
     public ObservableCollection<Cue> Children { get; set; } = [];
 
-    [JsonIgnore] public override double? Duration
+    [JsonIgnore] public override double? Duration => Longest(Children);
+
+    /// <summary>Length of cues that start together. Null when one is endless or unknown.</summary>
+    internal static double? Longest(IEnumerable<Cue> cues)
     {
-        get
+        double max = 0;
+        foreach (var c in cues)
         {
-            double max = 0;
-            foreach (var c in Children)
-            {
-                var d = c.Duration;
-                if (d is null) return null;
-                max = Math.Max(max, c.PreWait + d.Value);
-            }
-            return max;
+            var d = c.Duration;
+            if (d is null) return null;
+            max = Math.Max(max, c.PreWait + d.Value);
         }
+        return max;
     }
 }
 
@@ -214,6 +258,10 @@ public enum ObsAction
     StopStream,
     StartRecord,
     StopRecord,
+    RestartMedia,
+    PlayMedia,
+    PauseMedia,
+    SeekMedia,
 }
 
 public partial class ObsCue : Cue
@@ -225,12 +273,15 @@ public partial class ObsCue : Cue
     [ObservableProperty] private string _sceneName = "";
     [ObservableProperty] private string _sourceName = "";
     [ObservableProperty] private double _volumeDb;
+    /// <summary>Position in seconds for <see cref="ObsAction.SeekMedia"/>.</summary>
+    [ObservableProperty] private double _mediaTime;
 
     protected override string DefaultName() => Action switch
     {
         ObsAction.SetProgramScene or ObsAction.SetPreviewScene => $"{Connection}: {SceneName}",
         ObsAction.ShowSource or ObsAction.HideSource or ObsAction.MuteInput or ObsAction.UnmuteInput
-            or ObsAction.SetInputVolume => $"{Connection}: {Action} {SourceName}",
+            or ObsAction.SetInputVolume or ObsAction.RestartMedia or ObsAction.PlayMedia
+            or ObsAction.PauseMedia or ObsAction.SeekMedia => $"{Connection}: {Action} {SourceName}",
         _ => $"{Connection}: {Action}",
     };
 

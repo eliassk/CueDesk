@@ -87,6 +87,7 @@ public sealed class KindBrushConverter : IValueConverter
     public object Convert(object? value, Type targetType, object? parameter, CultureInfo culture) => value switch
     {
         "Audio" => new SolidColorBrush(Color.Parse("#3D8BF2")),
+        "Playlist" => new SolidColorBrush(Color.Parse("#3DBE7A")),
         "Fade" => new SolidColorBrush(Color.Parse("#6BC5F2")),
         "Stop" => new SolidColorBrush(Color.Parse("#D9433F")),
         "Wait" => new SolidColorBrush(Color.Parse("#9B6BF2")),
@@ -95,8 +96,44 @@ public sealed class KindBrushConverter : IValueConverter
         "ATEM" => new SolidColorBrush(Color.Parse("#F27B3D")),
         "Lyrics" => new SolidColorBrush(Color.Parse("#E36FD6")),
         "Light" => new SolidColorBrush(Color.Parse("#F2E14C")),
+        "Preset" => new SolidColorBrush(Color.Parse("#3CC5C9")),
         _ => new SolidColorBrush(Color.Parse("#5A6070")),
     };
+
+    public object ConvertBack(object? value, Type targetType, object? parameter, CultureInfo culture) =>
+        throw new NotSupportedException();
+}
+
+/// <summary>A #RRGGBB text as a brush. The parameter "tint" makes it faint for row backgrounds.</summary>
+public sealed class HexBrushConverter : IValueConverter
+{
+    public static readonly HexBrushConverter Instance = new();
+
+    public object Convert(object? value, Type targetType, object? parameter, CultureInfo culture)
+    {
+        if (value is not string s || !Color.TryParse(s, out var c)) return Brushes.Transparent;
+        return new SolidColorBrush(parameter is "tint" ? Color.FromArgb(0x26, c.R, c.G, c.B) : c);
+    }
+
+    public object ConvertBack(object? value, Type targetType, object? parameter, CultureInfo culture) =>
+        throw new NotSupportedException();
+}
+
+public sealed class PauseGlyphConverter : IValueConverter
+{
+    public static readonly PauseGlyphConverter Instance = new();
+
+    public object Convert(object? value, Type targetType, object? parameter, CultureInfo culture) => value is true ? "❚❚" : "▶";
+
+    public object ConvertBack(object? value, Type targetType, object? parameter, CultureInfo culture) =>
+        throw new NotSupportedException();
+}
+
+public sealed class FoldGlyphConverter : IValueConverter
+{
+    public static readonly FoldGlyphConverter Instance = new();
+
+    public object Convert(object? value, Type targetType, object? parameter, CultureInfo culture) => value is true ? "▸" : "▾";
 
     public object ConvertBack(object? value, Type targetType, object? parameter, CultureInfo culture) =>
         throw new NotSupportedException();
@@ -216,7 +253,7 @@ public sealed class DeviceConverter : IValueConverter
 /// </summary>
 public static class Shared
 {
-    public static System.Collections.ObjectModel.ObservableCollection<Cue> Rows { get; set; } = [];
+    public static System.Collections.ObjectModel.ObservableCollection<Cue> Rows { get; } = [];
     public static System.Collections.ObjectModel.ObservableCollection<ObsConnectionConfig> ObsConnections { get; } = [];
     public static System.Collections.ObjectModel.ObservableCollection<AtemConnectionConfig> AtemConnections { get; } = [];
     public static System.Collections.ObjectModel.ObservableCollection<SongConnectionConfig> SongConnections { get; } = [];

@@ -38,12 +38,14 @@ public static class ShowFile
     {
         var full = Path.GetFullPath(path);
         var newBase = Path.GetDirectoryName(full)!;
-        foreach (var a in show.AllCues().OfType<AudioCue>())
+        foreach (var a in show.AllCuesAndPresets().OfType<AudioCue>())
         {
             if (string.IsNullOrEmpty(a.FilePath)) continue;
             var abs = show.ResolveMedia(a.FilePath);
             a.FilePath = Path.GetRelativePath(newBase, abs);
         }
+        foreach (var p in show.AllCuesAndPresets().OfType<PlaylistCue>().Where(p => p.Folder.Length > 0))
+            p.Folder = Path.GetRelativePath(newBase, show.ResolveMedia(p.Folder));
         show.BaseDirectory = newBase;
         foreach (var c in show.ObsConnections)
             SecretStore.Set($"obs:{c.Name}", c.Password);

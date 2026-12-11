@@ -28,8 +28,11 @@ public sealed class AudioPlayer : ISampleProvider, IDisposable
     private bool _stopWhenFaded;
     private bool _autoFadeOutStarted;
     private volatile bool _finished;
+    private volatile bool _cut;
+    // Position asked for by SeekTo, in seconds; negative when none. Guarded by _gate.
+    private double _seekTo = -1;
 
-    public AudioPlayer(string path, PlaybackSettings settings, int busRate)
+    public AudioPlayer(string path, PlaybackSettings settings, int busRate, AudioPlayer? after = null)
     {
         _settings = settings;
         _rate = busRate;
@@ -49,11 +52,35 @@ public sealed class AudioPlayer : ISampleProvider, IDisposable
 
         if (settings.FadeIn > 0) FadeTo(settings.VolumeDb, settings.FadeIn);
         else _db = settings.VolumeDb;
+        if (after is not null) TakeLevelFrom(after);
     }
 
     public WaveFormat WaveFormat { get; }
 
     public Task Completed => _completed.Task;
+
+    /// <summary>Playable length in seconds, after trimming.</summary>
+    public double Length => _trimmed.LengthSeconds;
+
+    /// <summary>True when a stop or a fade to silence ended it, not the end of the file.</summary>
+    public bool WasStopped { get; private set; }
+
+    // The next track of a playlist goes on with the level, and with a fade that still runs.
+    private void TakeLevelFrom(AudioPlayer p)
+    {
+        lock (p._gate)
+        {
+            _db = p._db;
+            _fromDb = p._fromDb;
+            _toDb = p._toDb;
+            _fadeFrames = p._fadeFrames;
+            _fadePos = p._fadePos;
+            _stopWhenFaded = p._stopWhenFaded;
+        }
+    }
+
+    /// <summary>Ends the track now, as if the file were over. The next track keeps the level.</summary>
+    public void Cut() => _cut = true;
 
     public double CurrentDb { get { lock (_gate) return _db; } }
 
@@ -69,12 +96,41 @@ public sealed class AudioPlayer : ISampleProvider, IDisposable
         }
     }
 
+    /// <summary>Moves playback to a position, in seconds after the start trim. The level stays.</summary>
+    public void SeekTo(double seconds)
+    {
+        lock (_gate) _seekTo = Math.Max(0, seconds);
+    }
+
+    private void ApplySeek()
+    {
+        double to;
+        lock (_gate)
+        {
+            if (_seekTo < 0) return;
+            to = _seekTo;
+            _seekTo = -1;
+            if (_autoFadeOutStarted)
+            {
+                // The end fade had begun, so bring the level back.
+                _autoFadeOutStarted = false;
+                if (!_stopWhenFaded)
+                {
+                    _db = _fromDb;
+                    _fadeFrames = _fadePos = 0;
+                }
+            }
+        }
+        _trimmed.Seek(to);
+    }
+
     /// <summary>Stops with a short fade. A fade of zero still ramps over 10 ms to avoid a click.</summary>
     public void Stop(double fadeSeconds = 0) => FadeTo(SilenceDb, Math.Max(0.01, fadeSeconds), stopAtEnd: true);
 
     public int Read(float[] buffer, int offset, int count)
     {
         if (_finished) return Finish(0);
+        ApplySeek();
 
         var filled = 0;
         while (filled < count)
@@ -102,6 +158,7 @@ public sealed class AudioPlayer : ISampleProvider, IDisposable
                     {
                         Array.Clear(buffer, offset + i, filled - i);
                         _finished = true;
+                        WasStopped = true;
                         return Finish(i);
                     }
                 }
@@ -111,6 +168,12 @@ public sealed class AudioPlayer : ISampleProvider, IDisposable
             }
         }
 
+        if (_cut)
+        {
+            // Ramp the last block down to avoid a click.
+            for (var i = 0; i < filled; i++) buffer[offset + i] *= 1f - (float)i / filled;
+            return Finish(filled);
+        }
         return filled < count ? Finish(filled) : filled;
     }
 
@@ -148,8 +211,17 @@ public sealed class AudioPlayer : ISampleProvider, IDisposable
 
         public WaveFormat WaveFormat => _samples.WaveFormat;
 
+        public double LengthSeconds => (double)_lengthSamples / WaveFormat.Channels / WaveFormat.SampleRate;
+
         public double RemainingSeconds =>
             (double)(_lengthSamples - _position) / WaveFormat.Channels / WaveFormat.SampleRate;
+
+        public void Seek(double seconds)
+        {
+            var frame = Math.Clamp((long)(seconds * WaveFormat.SampleRate), 0, _lengthSamples / WaveFormat.Channels);
+            _stream.Position = _startByte + frame * _stream.WaveFormat.BlockAlign;
+            _position = frame * WaveFormat.Channels;
+        }
 
         public int Read(float[] buffer, int offset, int count)
         {

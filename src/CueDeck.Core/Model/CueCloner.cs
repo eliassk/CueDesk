@@ -27,7 +27,7 @@ public static class CueCloner
         return copy;
     }
 
-    private static void Reid(JsonObject cue, Dictionary<string, string> map)
+    internal static void Reid(JsonObject cue, Dictionary<string, string> map)
     {
         var fresh = Guid.NewGuid().ToString();
         if (cue["id"]?.GetValue<string>() is { } old) map[old] = fresh;
@@ -36,7 +36,7 @@ public static class CueCloner
             if (child is JsonObject c) Reid(c, map);
     }
 
-    private static void RemapTargets(JsonObject cue, Dictionary<string, string> map)
+    internal static void RemapTargets(JsonObject cue, Dictionary<string, string> map)
     {
         if (cue["targetId"]?.GetValue<string>() is { } t && map.TryGetValue(t, out var mapped)) cue["targetId"] = mapped;
         foreach (var child in cue["children"]?.AsArray() ?? [])

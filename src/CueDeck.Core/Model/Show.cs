@@ -14,6 +14,8 @@ public sealed class Show
     public ObservableCollection<AtemConnectionConfig> AtemConnections { get; set; } = [];
     public ObservableCollection<SongConnectionConfig> SongConnections { get; set; } = [];
     public ObservableCollection<LightConnectionConfig> LightConnections { get; set; } = [];
+    public ObservableCollection<Preset> Presets { get; set; } = [];
+    public ObservableCollection<Category> Categories { get; set; } = new(Category.Defaults());
     public double PanicFadeSeconds { get; set; } = 1.5;
 
     /// <summary>Folder of the show file. Relative media paths resolve against it.</summary>
@@ -21,7 +23,10 @@ public sealed class Show
 
     public IEnumerable<Cue> AllCues() => Walk(Cues);
 
-    private static IEnumerable<Cue> Walk(IEnumerable<Cue> cues)
+    /// <summary>The cue list plus the actions inside presets. Use it for media files and targets.</summary>
+    public IEnumerable<Cue> AllCuesAndPresets() => AllCues().Concat(Presets.SelectMany(p => Walk(p.Cues)));
+
+    internal static IEnumerable<Cue> Walk(IEnumerable<Cue> cues)
     {
         foreach (var c in cues)
         {
@@ -46,9 +51,14 @@ public sealed class Show
 
     public void ResolveTargets()
     {
-        foreach (var t in AllCues().OfType<TargetedCue>())
+        foreach (var t in AllCuesAndPresets().OfType<TargetedCue>())
             if (t.TargetId is { } id)
-                t.Target = Find(id);
+                t.Target = AllCuesAndPresets().FirstOrDefault(c => c.Id == id);
+        foreach (var c in AllCues())
+            c.Category = c.CategoryId is { } category ? Categories.FirstOrDefault(x => x.Id == category) : null;
+        foreach (var p in AllCues().OfType<PresetCue>())
+            if (p.PresetId is { } id)
+                p.Preset = Presets.FirstOrDefault(x => x.Id == id);
     }
 
     /// <summary>Renumbers top-level cues 1..n and children as parent.n.</summary>

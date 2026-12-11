@@ -1,4 +1,5 @@
 using System.Collections.Concurrent;
+using System.Collections.ObjectModel;
 using System.Net.WebSockets;
 using System.Security.Cryptography;
 using System.Text;
@@ -37,6 +38,9 @@ public sealed partial class ObsClient : ObservableObject, IAsyncDisposable
     [ObservableProperty] private string? _lastError;
     [ObservableProperty] private IReadOnlyList<string> _scenes = [];
 
+    /// <summary>Films and sounds in the scene on air. It changes on the UI thread only.</summary>
+    public ObservableCollection<ObsMedia> Media { get; } = [];
+
     public void Start() => _loop ??= Task.Run(() => RunAsync(_life.Token));
 
     private async Task RunAsync(CancellationToken ct)
@@ -54,7 +58,10 @@ public sealed partial class ObsClient : ObservableObject, IAsyncDisposable
                 Ui.Post(() => LastError = null);
                 var receive = ReceiveLoopAsync(socket, ct);
                 _ = RefreshScenesAsync();
-                await receive;
+                using var polling = CancellationTokenSource.CreateLinkedTokenSource(ct);
+                _ = PollMediaAsync(polling.Token);
+                try { await receive; }
+                finally { polling.Cancel(); }
             }
             catch (OperationCanceledException) when (ct.IsCancellationRequested)
             {
@@ -69,6 +76,7 @@ public sealed partial class ObsClient : ObservableObject, IAsyncDisposable
                 _socket = null;
                 foreach (var p in _pending.Values) p.TrySetException(new IOException("OBS connection lost."));
                 _pending.Clear();
+                Ui.Post(Media.Clear);
             }
             Ui.Post(() => Status = LinkStatus.Failed);
             try { await Task.Delay(3000, ct); } catch (OperationCanceledException) { break; }
@@ -119,6 +127,82 @@ public sealed partial class ObsClient : ObservableObject, IAsyncDisposable
         if (data is not null) d["requestData"] = data;
         await SendAsync(socket, new JsonObject { ["op"] = 6, ["d"] = d }, ct);
         return await tcs.Task.WaitAsync(TimeSpan.FromSeconds(5), ct);
+    }
+
+    /// <summary>Runs a media action on an input: PLAY, PAUSE or RESTART.</summary>
+    public Task MediaAsync(string input, string action, CancellationToken ct = default) =>
+        RequestAsync("TriggerMediaInputAction",
+            new() { ["inputName"] = input, ["mediaAction"] = "OBS_WEBSOCKET_MEDIA_INPUT_ACTION_" + action }, ct);
+
+    /// <summary>Moves a film to a position. A film that has ended starts again first.</summary>
+    public async Task SeekMediaAsync(string input, double seconds, CancellationToken ct = default)
+    {
+        var status = await RequestAsync("GetMediaInputStatus", new() { ["inputName"] = input }, ct);
+        if (status?["mediaState"]?.GetValue<string>() is not ("OBS_MEDIA_STATE_PLAYING" or "OBS_MEDIA_STATE_PAUSED"))
+        {
+            await MediaAsync(input, "RESTART", ct);
+            // OBS ignores the cursor until the file is open.
+            await Task.Delay(300, ct);
+        }
+        await RequestAsync("SetMediaInputCursor",
+            new() { ["inputName"] = input, ["mediaCursor"] = (long)(Math.Max(0, seconds) * 1000) }, ct);
+    }
+
+    private async Task PollMediaAsync(CancellationToken ct)
+    {
+        while (!ct.IsCancellationRequested)
+        {
+            try
+            {
+                var scene = (await RequestAsync("GetCurrentProgramScene", null, ct))?["currentProgramSceneName"]?.GetValue<string>();
+                var found = new List<(string Input, double Position, double Length, bool Playing)>();
+                if (scene is not null)
+                {
+                    var inputs = new List<string>();
+                    await FindMediaAsync("GetSceneItemList", scene, inputs, 0, ct);
+                    foreach (var input in inputs.Distinct())
+                    {
+                        var s = await RequestAsync("GetMediaInputStatus", new() { ["inputName"] = input }, ct);
+                        // Both times are null while nothing is loaded.
+                        found.Add((input, (s?["mediaCursor"]?.GetValue<double>() ?? 0) / 1000, (s?["mediaDuration"]?.GetValue<double>() ?? 0) / 1000,
+                            s?["mediaState"]?.GetValue<string>() == "OBS_MEDIA_STATE_PLAYING"));
+                    }
+                }
+                Ui.Post(() =>
+                {
+                    if (!ct.IsCancellationRequested) ShowMedia(found);
+                });
+            }
+            catch (OperationCanceledException) when (ct.IsCancellationRequested) { return; }
+            catch (Exception) { /* The next round tries again; a lost link ends in the receive loop. */ }
+            try { await Task.Delay(500, ct); } catch (OperationCanceledException) { return; }
+        }
+    }
+
+    private async Task FindMediaAsync(string request, string scene, List<string> inputs, int depth, CancellationToken ct)
+    {
+        var items = (await RequestAsync(request, new() { ["sceneName"] = scene }, ct))?["sceneItems"]?.AsArray();
+        foreach (var item in items ?? [])
+        {
+            if (item?["sceneItemEnabled"]?.GetValue<bool>() != true || item["sourceName"]?.GetValue<string>() is not { } name) continue;
+            if (item["inputKind"]?.GetValue<string>() is "ffmpeg_source" or "vlc_source") inputs.Add(name);
+            else if (depth < 3 && item["sourceType"]?.GetValue<string>() == "OBS_SOURCE_TYPE_SCENE")
+                await FindMediaAsync(item["isGroup"]?.GetValue<bool>() == true ? "GetGroupSceneItemList" : "GetSceneItemList", name, inputs, depth + 1, ct);
+        }
+    }
+
+    private void ShowMedia(List<(string Input, double Position, double Length, bool Playing)> found)
+    {
+        for (var i = Media.Count - 1; i >= 0; i--)
+            if (found.All(f => f.Input != Media[i].Input)) Media.RemoveAt(i);
+        foreach (var f in found)
+        {
+            var m = Media.FirstOrDefault(x => x.Input == f.Input);
+            if (m is null) Media.Add(m = new ObsMedia(this, f.Input));
+            m.Length = f.Length;
+            m.Position = f.Position;
+            m.IsPlaying = f.Playing;
+        }
     }
 
     public async Task RefreshScenesAsync()
