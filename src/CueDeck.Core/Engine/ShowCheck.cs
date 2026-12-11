@@ -3,9 +3,41 @@ using CueDeck.Core.Model;
 
 namespace CueDeck.Core.Engine;
 
+/// <summary>One thing to fix and the cues it stops.</summary>
+public sealed record Problem(string Text, IReadOnlyList<Cue> Cues)
+{
+    public bool IsConnection => Text.Contains(ShowCheck.AddConnection);
+    public string Count => Cues.Count == 1 ? "1 cue" : $"{Cues.Count} cues";
+
+    public bool Equals(Problem? other) => other is not null && Text == other.Text && Cues.SequenceEqual(other.Cues);
+    public override int GetHashCode() => HashCode.Combine(Text, Cues.Count);
+}
+
 /// <summary>Finds cues that would fail: missing audio, missing connections, and OBS scenes that do not exist.</summary>
 public static class ShowCheck
 {
+    internal const string AddConnection = "Add it in the Connections tab";
+
+    /// <summary>A planner's own mark in a name or notes for something still to decide.</summary>
+    public const string Mark = "[MISSING]";
+
+    /// <summary>Everything to fix, the problem that stops most cues first. It reads the warnings <see cref="Apply"/> left.</summary>
+    public static List<Problem> Problems(Show view)
+    {
+        var all = view.AllCues().ToList();
+        var problems = ByProblem(all.Where(c => c is not GroupCue && c.Warning is not null));
+        var marked = all.Where(c => c.Name.Contains(Mark, StringComparison.OrdinalIgnoreCase) || c.Notes.Contains(Mark, StringComparison.OrdinalIgnoreCase)).ToList();
+        if (marked.Count > 0) problems.Add(new Problem($"Marked {Mark} by you. Take the mark out of the name or notes when it is done", marked));
+        return problems;
+    }
+
+    private static List<Problem> ByProblem(IEnumerable<Cue> cues) =>
+        cues.SelectMany(c => c.Warning!.Split('\n').Select(text => (text, c)))
+            .GroupBy(x => x.text, x => x.c)
+            .Select(g => new Problem(g.Key, g.ToList()))
+            .OrderByDescending(p => p.Cues.Count)
+            .ToList();
+
     /// <summary>Full paths the show needs. True marks a music folder.</summary>
     public static Dictionary<string, bool> Paths(Show show)
     {
@@ -65,7 +97,7 @@ public static class ShowCheck
         {
             if (mayOmit && name.Length == 0 && known.Count == 1) name = known[0];
             if (name.Length == 0) return $"No {kind} connection chosen";
-            if (!known.Contains(name)) return $"{kind} connection \"{name}\" is not set up. Add it in the Connections tab";
+            if (!known.Contains(name)) return $"{kind} connection \"{name}\" is not set up. {AddConnection}";
             return offline.Contains(name) ? $"{name} is not connected" : null;
         }
 
@@ -112,16 +144,9 @@ public static class ShowCheck
     private static string? Summary(List<Cue> cues)
     {
         if (cues.Count == 0) return null;
-        return string.Join("\n\n", cues
-            .SelectMany(c => c.Warning!.Split('\n').Select(problem => (problem, c.Number)))
-            .GroupBy(x => x.problem, x => x.Number)
-            .OrderByDescending(g => g.Count())
-            .Select(g =>
-            {
-                var numbers = g.ToList();
-                return $"{g.Key}\n{(numbers.Count == 1 ? "Cue" : $"{numbers.Count} cues:")} {string.Join(", ", numbers.Take(6))}"
-                       + (numbers.Count > 6 ? $" and {numbers.Count - 6} more" : "");
-            }));
+        return string.Join("\n\n", ByProblem(cues).Select(p =>
+            $"{p.Text}\n{(p.Cues.Count == 1 ? "Cue" : $"{p.Count}:")} {string.Join(", ", p.Cues.Take(6).Select(c => c.Number))}"
+            + (p.Cues.Count > 6 ? $" and {p.Cues.Count - 6} more" : "")));
     }
 
     private static string? Join(IEnumerable<string?> problems)

@@ -133,6 +133,7 @@ public sealed partial class MainViewModel
             ShowCheck.Apply(show, bad, name =>
                 Connections.Obs.FirstOrDefault(o => o.Name == name) is { Status: LinkStatus.Connected, Scenes.Count: > 0 } obs ? obs.Scenes : null,
                 OfflineLinks());
+            ShowProblems();
         }
         catch (Exception ex)
         {

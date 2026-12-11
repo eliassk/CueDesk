@@ -193,6 +193,7 @@ public sealed partial class MainViewModel : ObservableObject
         if (oldValue is not null) oldValue.IsStandby = false;
         if (newValue is not null) newValue.IsStandby = true;
         ShowNextGo();
+        ShowFixPosition();
     }
 
     partial void OnIsDirtyChanged(bool value) => OnPropertyChanged(nameof(Title));
@@ -498,6 +499,7 @@ public sealed partial class MainViewModel : ObservableObject
         _allRows = View.AllCues().ToList();
         ShowCategories();
         SyncPickers();
+        ShowProblems();
         SelectedCue = keep is not null && Rows.Contains(keep) ? keep : Rows.FirstOrDefault(c => c is not PlanItemCue { IsHeading: true });
     }
 

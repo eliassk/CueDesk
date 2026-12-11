@@ -462,6 +462,13 @@ public class PresetAndPlaybackTests
         show.Renumber();
         ShowCheck.Apply(show, [], _ => null, new HashSet<string>());
         Assert.Equal("OBS connection \"LED\" is not set up. Add it in the Connections tab\n8 cues: 1.1, 1.2, 1.3, 1.4, 1.5, 1.6 and 2 more\n\nNo audio file chosen\nCue 1.9", group.Warning);
+
+        group.Children[8].Name = "Song [MISSING]";
+        var problems = ShowCheck.Problems(show);
+        Assert.Equal([8, 1, 1], problems.Select(p => p.Cues.Count));
+        Assert.Equal([true, false, false], problems.Select(p => p.IsConnection));
+        Assert.Same(group.Children[8], problems[2].Cues[0]);
+        Assert.Equal(problems, ShowCheck.Problems(show));
     }
 
     [Fact]
