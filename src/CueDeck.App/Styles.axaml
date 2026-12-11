@@ -55,6 +55,11 @@
     <Setter Property="CornerRadius" Value="6" />
   </Style>
 
+  <!-- The view picker while a plan is open instead of the full show. -->
+  <Style Selector="ComboBox.plan">
+    <Setter Property="BorderBrush" Value="{StaticResource DeckStandby}" />
+  </Style>
+
   <!-- GO -->
   <Style Selector="Button.go">
     <Setter Property="Background" Value="{StaticResource DeckGoGradient}" />

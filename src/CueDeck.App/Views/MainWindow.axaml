@@ -375,13 +375,13 @@
 
     <!-- ===== Top bar ===== -->
     <Border Grid.Row="0" Background="{StaticResource DeckPanel}" BorderBrush="{StaticResource DeckLine}" BorderThickness="0,0,0,1">
-      <DockPanel Margin="14,6" LastChildFill="True">
+      <DockPanel Margin="14,6" LastChildFill="False">
         <StackPanel DockPanel.Dock="Left" Orientation="Horizontal" VerticalAlignment="Center" Spacing="10" Margin="0,0,10,0">
           <Border Width="26" Height="26" CornerRadius="7" Background="{StaticResource DeckGoGradient}">
             <TextBlock Text="▶" FontSize="11" Foreground="White" HorizontalAlignment="Center" VerticalAlignment="Center" Margin="2,0,0,0" />
           </Border>
           <TextBlock Text="CueDeck" FontWeight="Bold" FontSize="15" VerticalAlignment="Center" />
-          <TextBlock Classes="muted" Text="{Binding Show.Name}" FontSize="13" VerticalAlignment="Center" />
+          <TextBlock Classes="muted" Text="{Binding Show.Name}" FontSize="13" VerticalAlignment="Center" MaxWidth="160" TextTrimming="CharacterEllipsis" ToolTip.Tip="{Binding Show.Name}" />
         </StackPanel>
 
         <Menu DockPanel.Dock="Left" VerticalAlignment="Center" Margin="8,0">
@@ -476,38 +476,6 @@
                         ToolTip.Tip="Planning: build cues offline, with gear disconnected and GO off" />
           <TextBlock Classes="mono" FontSize="17" FontWeight="SemiBold" Text="{Binding Clock}" VerticalAlignment="Center" Margin="10,0,4,0" />
         </StackPanel>
-
-        <StackPanel Orientation="Horizontal" Spacing="2" VerticalAlignment="Center" HorizontalAlignment="Center" IsVisible="{Binding !IsLocked}">
-          <Button Classes="tool" Command="{Binding AddCueCommand}" CommandParameter="Audio" ToolTip.Tip="Add audio cue">
-            <StackPanel Orientation="Horizontal" Spacing="6"><Ellipse Width="7" Height="7" VerticalAlignment="Center" Fill="#4C9AFF" /><TextBlock Text="Audio" /></StackPanel>
-          </Button>
-          <Button Classes="tool" Command="{Binding AddCueCommand}" CommandParameter="Playlist" ToolTip.Tip="Add a playlist that plays a folder of music">
-            <StackPanel Orientation="Horizontal" Spacing="6"><Ellipse Width="7" Height="7" VerticalAlignment="Center" Fill="#3DBE7A" /><TextBlock Text="Playlist" /></StackPanel>
-          </Button>
-          <Button Classes="tool" Command="{Binding AddCueCommand}" CommandParameter="Fade" ToolTip.Tip="Add fade cue">
-            <StackPanel Orientation="Horizontal" Spacing="6"><Ellipse Width="7" Height="7" VerticalAlignment="Center" Fill="#6BC5F2" /><TextBlock Text="Fade" /></StackPanel>
-          </Button>
-          <Button Classes="tool" Command="{Binding AddCueCommand}" CommandParameter="OBS" ToolTip.Tip="Add OBS cue">
-            <StackPanel Orientation="Horizontal" Spacing="6"><Ellipse Width="7" Height="7" VerticalAlignment="Center" Fill="#B4BCCC" /><TextBlock Text="OBS" /></StackPanel>
-          </Button>
-          <Button Classes="tool" Command="{Binding AddCueCommand}" CommandParameter="ATEM" ToolTip.Tip="Add ATEM cue">
-            <StackPanel Orientation="Horizontal" Spacing="6"><Ellipse Width="7" Height="7" VerticalAlignment="Center" Fill="#F27B3D" /><TextBlock Text="ATEM" /></StackPanel>
-          </Button>
-          <Button Classes="tool" Command="{Binding AddCueCommand}" CommandParameter="Light" ToolTip.Tip="Add QuickQ lighting cue">
-            <StackPanel Orientation="Horizontal" Spacing="6"><Ellipse Width="7" Height="7" VerticalAlignment="Center" Fill="#F2E14C" /><TextBlock Text="Light" /></StackPanel>
-          </Button>
-          <Button Classes="tool" Command="{Binding AddCueCommand}" CommandParameter="Song" ToolTip.Tip="Add SongPresentation lyrics cue">
-            <StackPanel Orientation="Horizontal" Spacing="6"><Ellipse Width="7" Height="7" VerticalAlignment="Center" Fill="#E36FD6" /><TextBlock Text="Lyrics" /></StackPanel>
-          </Button>
-          <Button Classes="tool" Command="{Binding AddCueCommand}" CommandParameter="Group" ToolTip.Tip="Add group cue">
-            <StackPanel Orientation="Horizontal" Spacing="6"><Ellipse Width="7" Height="7" VerticalAlignment="Center" Fill="#F5B83D" /><TextBlock Text="Group" /></StackPanel>
-          </Button>
-          <Rectangle Width="1" Fill="{StaticResource DeckLine}" Margin="8,6" />
-          <Button Classes="tool" Content="↑" ToolTip.Tip="Move up" Command="{Binding MoveUpCommand}" />
-          <Button Classes="tool" Content="↓" ToolTip.Tip="Move down" Command="{Binding MoveDownCommand}" />
-          <Button Classes="tool" Content="Duplicate" ToolTip.Tip="Duplicate cue (Ctrl+D)" Command="{Binding DuplicateCueCommand}" />
-          <Button Classes="tool" Content="Delete" ToolTip.Tip="Delete cue (Del)" Command="{Binding DeleteCueCommand}" />
-        </StackPanel>
       </DockPanel>
     </Border>
 
@@ -574,14 +542,64 @@
       <!-- Cue list -->
       <Border Grid.Column="0" Classes="card" ClipToBounds="True">
         <Grid RowDefinitions="Auto,Auto,*">
-          <StackPanel Grid.Row="0" Orientation="Horizontal" Spacing="12" Margin="14,10,14,0" IsVisible="{Binding HasPlans}">
-            <ComboBox MinWidth="280" ItemsSource="{Binding ViewChoices}" SelectedItem="{Binding SelectedView}" DisplayMemberBinding="{Binding Name}"
-                      IsEnabled="{Binding !IsLocked}" ToolTip.Tip="Show the full show or a plan" />
-            <TextBlock VerticalAlignment="Center" FontSize="12.5" FontWeight="SemiBold" Foreground="{StaticResource DeckStandby}" IsVisible="{Binding IsPlanOpen}"
-                       Text="PLAN · same cues as the show, in another order" />
-          </StackPanel>
+          <Grid Grid.Row="0" ColumnDefinitions="*,Auto" Margin="14,10,10,0">
+            <ComboBox Classes.plan="{Binding IsPlanOpen}" HorizontalAlignment="Stretch" MaxWidth="360" Margin="0,0,12,0"
+                      ItemsSource="{Binding ViewChoices}" SelectedItem="{Binding SelectedView}" DisplayMemberBinding="{Binding Name}"
+                      IsVisible="{Binding HasPlans}" IsEnabled="{Binding !IsLocked}"
+                      ToolTip.Tip="The full show, or a plan with the same cues in another order. The frame is amber while a plan is open." />
+            <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="2" VerticalAlignment="Center" IsVisible="{Binding !IsLocked}">
+              <Menu VerticalAlignment="Center">
+                <MenuItem Header="＋  Add cue">
+                <MenuItem Command="{Binding AddCueCommand}" CommandParameter="Audio">
+                  <MenuItem.Header>
+                    <StackPanel Orientation="Horizontal" Spacing="8"><Ellipse Width="8" Height="8" VerticalAlignment="Center" Fill="#4C9AFF" /><TextBlock Text="Audio" /></StackPanel>
+                  </MenuItem.Header>
+                </MenuItem>
+                <MenuItem Command="{Binding AddCueCommand}" CommandParameter="Playlist">
+                  <MenuItem.Header>
+                    <StackPanel Orientation="Horizontal" Spacing="8"><Ellipse Width="8" Height="8" VerticalAlignment="Center" Fill="#3DBE7A" /><TextBlock Text="Playlist from a folder" /></StackPanel>
+                  </MenuItem.Header>
+                </MenuItem>
+                <MenuItem Command="{Binding AddCueCommand}" CommandParameter="Fade">
+                  <MenuItem.Header>
+                    <StackPanel Orientation="Horizontal" Spacing="8"><Ellipse Width="8" Height="8" VerticalAlignment="Center" Fill="#6BC5F2" /><TextBlock Text="Fade" /></StackPanel>
+                  </MenuItem.Header>
+                </MenuItem>
+                <MenuItem Command="{Binding AddCueCommand}" CommandParameter="OBS">
+                  <MenuItem.Header>
+                    <StackPanel Orientation="Horizontal" Spacing="8"><Ellipse Width="8" Height="8" VerticalAlignment="Center" Fill="#B4BCCC" /><TextBlock Text="OBS" /></StackPanel>
+                  </MenuItem.Header>
+                </MenuItem>
+                <MenuItem Command="{Binding AddCueCommand}" CommandParameter="ATEM">
+                  <MenuItem.Header>
+                    <StackPanel Orientation="Horizontal" Spacing="8"><Ellipse Width="8" Height="8" VerticalAlignment="Center" Fill="#F27B3D" /><TextBlock Text="ATEM switcher" /></StackPanel>
+                  </MenuItem.Header>
+                </MenuItem>
+                <MenuItem Command="{Binding AddCueCommand}" CommandParameter="Light">
+                  <MenuItem.Header>
+                    <StackPanel Orientation="Horizontal" Spacing="8"><Ellipse Width="8" Height="8" VerticalAlignment="Center" Fill="#F2E14C" /><TextBlock Text="QuickQ lighting" /></StackPanel>
+                  </MenuItem.Header>
+                </MenuItem>
+                <MenuItem Command="{Binding AddCueCommand}" CommandParameter="Song">
+                  <MenuItem.Header>
+                    <StackPanel Orientation="Horizontal" Spacing="8"><Ellipse Width="8" Height="8" VerticalAlignment="Center" Fill="#E36FD6" /><TextBlock Text="SongPresentation lyrics" /></StackPanel>
+                  </MenuItem.Header>
+                </MenuItem>
+                <MenuItem Command="{Binding AddCueCommand}" CommandParameter="Group">
+                  <MenuItem.Header>
+                    <StackPanel Orientation="Horizontal" Spacing="8"><Ellipse Width="8" Height="8" VerticalAlignment="Center" Fill="#F5B83D" /><TextBlock Text="Group" /></StackPanel>
+                  </MenuItem.Header>
+                </MenuItem>
+                </MenuItem>
+              </Menu>
+              <Button Classes="tool" Content="↑" ToolTip.Tip="Move up" Command="{Binding MoveUpCommand}" />
+              <Button Classes="tool" Content="↓" ToolTip.Tip="Move down" Command="{Binding MoveDownCommand}" />
+              <Button Classes="tool" Content="Duplicate" ToolTip.Tip="Duplicate cue (Ctrl+D)" Command="{Binding DuplicateCueCommand}" />
+              <Button Classes="tool" Content="Delete" ToolTip.Tip="Delete cue (Del)" Command="{Binding DeleteCueCommand}" />
+            </StackPanel>
+          </Grid>
           <Border Grid.Row="1" BorderBrush="{StaticResource DeckLine}" BorderThickness="0,0,0,1" Padding="6,12,6,10">
-            <Grid ColumnDefinitions="4,70,*,96,76,110,76,104,44">
+            <Grid ColumnDefinitions="4,70,*,96,56,84,56,92,44">
               <TextBlock Grid.Column="1" Classes="header" Text="#" Margin="14,0" />
               <TextBlock Grid.Column="2" Classes="header" Text="CUE" />
               <TextBlock Grid.Column="3" Classes="header" Text="TYPE" />
@@ -620,7 +638,7 @@
                   <ProgressBar Minimum="0" Maximum="1" Value="{Binding Progress}" Height="48" MinHeight="48" CornerRadius="8"
                                Background="Transparent" Foreground="#264C9AFF" VerticalAlignment="Stretch"
                                IsVisible="{Binding State, Converter={x:Static ObjectConverters.Equal}, ConverterParameter={x:Static m:CueState.Running}}" />
-                  <Grid ColumnDefinitions="4,70,*,96,76,110,76,104,44">
+                  <Grid ColumnDefinitions="4,70,*,96,56,84,56,92,44">
                     <Border Grid.Column="0" CornerRadius="2" Margin="0,8" Background="{Binding State, Converter={x:Static c:StateBrushConverter.Instance}}" />
                     <Border Grid.Column="0" CornerRadius="2" Margin="0,8" Background="{StaticResource DeckStandby}" IsVisible="{Binding IsStandby}" />
                     <Border Grid.Column="0" CornerRadius="2" Margin="0,8" Background="{StaticResource DeckStandby}" IsVisible="{Binding PlaysOnGo}" />
