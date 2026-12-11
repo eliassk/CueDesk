@@ -74,6 +74,9 @@ public abstract partial class Cue : ObservableObject
     /// <summary>True when the next GO plays this cue.</summary>
     [ObservableProperty][property: JsonIgnore] private bool _playsOnGo;
 
+    /// <summary>The item the show is in, the cue of the last GO, and every cue still playing.</summary>
+    [ObservableProperty][property: JsonIgnore] private bool _isLive;
+
     /// <summary>True when standby moves here after the next GO.</summary>
     [ObservableProperty][property: JsonIgnore] private bool _isAfterGo;
 

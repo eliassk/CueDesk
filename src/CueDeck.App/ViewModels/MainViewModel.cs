@@ -74,6 +74,10 @@ public sealed partial class MainViewModel : ObservableObject
             if (!live.Contains(ActiveCues[i])) ActiveCues.RemoveAt(i);
         foreach (var c in live)
             if (!ActiveCues.Contains(c)) ActiveCues.Add(c);
+        // Groups stay running while they step, so only the current item counts among them.
+        var item = PlanView.ItemOf(View, LastFired);
+        foreach (var c in _allRows.Union(Show.AllCues()))
+            c.IsLive = c == item || c == LastFired || live.Contains(c);
         HasActive = ActiveCues.Count > 0 || Connections.Obs.Any(o => o.Media.Count > 0);
     }
 

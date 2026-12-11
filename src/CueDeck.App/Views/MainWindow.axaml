@@ -643,6 +643,9 @@
                     <Border Grid.Column="0" CornerRadius="2" Margin="0,8" Background="{StaticResource DeckStandby}" IsVisible="{Binding PlaysOnGo}" />
                     <Border Grid.Column="0" Grid.ColumnSpan="9" CornerRadius="8" Margin="0,1" IsHitTestVisible="False"
                             BorderThickness="1" BorderBrush="#90F5B83D" IsVisible="{Binding PlaysOnGo}" />
+                    <!-- Live: red, on top of the amber of the next GO. -->
+                    <Border Grid.Column="0" Grid.ColumnSpan="9" CornerRadius="8" Margin="0,1" IsHitTestVisible="False"
+                            BorderThickness="2" BorderBrush="#FF4D45" IsVisible="{Binding IsLive}" />
                     <Border Grid.Column="1" Width="4" CornerRadius="2" Margin="4,8" HorizontalAlignment="Left"
                             Background="{Binding ShownCategory.Color, Converter={x:Static c:HexBrushConverter.Instance}}" />
                     <TextBlock Grid.Column="1" Classes="mono" Margin="14,0" VerticalAlignment="Center" FontSize="14" FontWeight="SemiBold" Text="{Binding Number}" />
