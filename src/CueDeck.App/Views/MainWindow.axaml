@@ -793,7 +793,10 @@
 
                     <Border Background="#22FFC53D" CornerRadius="8" Padding="12,9" Margin="0,12,0,0"
                             IsVisible="{Binding SelectedCue.Warning, Converter={x:Static ObjectConverters.IsNotNull}, FallbackValue=False}">
-                      <TextBlock Text="{Binding SelectedCue.Warning}" Foreground="#FFC53D" FontSize="12.5" TextWrapping="Wrap" />
+                      <StackPanel Spacing="6">
+                        <TextBlock Text="Needs fixing" Foreground="#FFC53D" FontSize="13" FontWeight="SemiBold" />
+                        <TextBlock Text="{Binding SelectedCue.Warning}" FontSize="13" LineHeight="19" TextWrapping="Wrap" />
+                      </StackPanel>
                     </Border>
 
                     <!-- What the cue does, by type. -->

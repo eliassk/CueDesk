@@ -453,6 +453,18 @@ public class PresetAndPlaybackTests
     }
 
     [Fact]
+    public void A_group_tells_each_problem_once_with_its_cues()
+    {
+        var group = new GroupCue();
+        for (var i = 0; i < 8; i++) group.Children.Add(new ObsCue { Connection = "LED", SceneName = "a" });
+        group.Children.Add(new AudioCue());
+        var show = new Show { Cues = { group } };
+        show.Renumber();
+        ShowCheck.Apply(show, [], _ => null, new HashSet<string>());
+        Assert.Equal("OBS connection \"LED\" is not set up. Add it in the Connections tab\n8 cues: 1.1, 1.2, 1.3, 1.4, 1.5, 1.6 and 2 more\n\nNo audio file chosen\nCue 1.9", group.Warning);
+    }
+
+    [Fact]
     public void Identical_groups_match_a_preset()
     {
         GroupCue Group(string scene) => new() { Children = { new ObsCue { SceneName = scene, Number = scene }, new SongCue { Action = SongAction.Clear } } };

@@ -65,7 +65,7 @@ public static class ShowCheck
         {
             if (mayOmit && name.Length == 0 && known.Count == 1) name = known[0];
             if (name.Length == 0) return $"No {kind} connection chosen";
-            if (!known.Contains(name)) return $"The {kind} connection \"{name}\" is not set up";
+            if (!known.Contains(name)) return $"{kind} connection \"{name}\" is not set up. Add it in the Connections tab";
             return offline.Contains(name) ? $"{name} is not connected" : null;
         }
 
@@ -94,9 +94,7 @@ public static class ShowCheck
                 if (c is GroupCue g)
                 {
                     var inside = Visit(g.Children);
-                    c.Warning = inside.Count == 0 ? null
-                        : string.Join("\n", inside.Take(8).Select(x => $"{x.Number} {x.DisplayName}: {x.Warning!.ReplaceLineEndings("; ")}"))
-                          + (inside.Count > 8 ? $"\nand {inside.Count - 8} more" : "");
+                    c.Warning = Summary(inside);
                     found.AddRange(inside);
                     continue;
                 }
@@ -108,6 +106,22 @@ public static class ShowCheck
 
         Visit(show.Cues);
         foreach (var p in show.Presets) Visit(p.Cues);
+    }
+
+    // One missing connection can stop many cues, so each problem is told once, with the cues it stops.
+    private static string? Summary(List<Cue> cues)
+    {
+        if (cues.Count == 0) return null;
+        return string.Join("\n\n", cues
+            .SelectMany(c => c.Warning!.Split('\n').Select(problem => (problem, c.Number)))
+            .GroupBy(x => x.problem, x => x.Number)
+            .OrderByDescending(g => g.Count())
+            .Select(g =>
+            {
+                var numbers = g.ToList();
+                return $"{g.Key}\n{(numbers.Count == 1 ? "Cue" : $"{numbers.Count} cues:")} {string.Join(", ", numbers.Take(6))}"
+                       + (numbers.Count > 6 ? $" and {numbers.Count - 6} more" : "");
+            }));
     }
 
     private static string? Join(IEnumerable<string?> problems)
