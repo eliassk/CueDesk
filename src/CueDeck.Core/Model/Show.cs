@@ -41,6 +41,17 @@ public sealed class Show
 
     public Cue? Find(Guid id) => AllCues().FirstOrDefault(c => c.Id == id);
 
+    /// <summary>The group that directly contains the cue, or null at the top level.</summary>
+    public GroupCue? ParentOf(Cue cue) => AllCues().OfType<GroupCue>().FirstOrDefault(g => g.Children.Contains(cue));
+
+    /// <summary>True when the cue or a group around it is switched off.</summary>
+    public bool IsSkipped(Cue cue)
+    {
+        for (Cue? at = cue; at is not null; at = ParentOf(at))
+            if (at.Disabled) return true;
+        return false;
+    }
+
     /// <summary>The list that directly contains the cue: the show's top level or a group's children.</summary>
     public IList<Cue>? ContainerOf(Cue cue)
     {

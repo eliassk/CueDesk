@@ -416,6 +416,22 @@ public sealed partial class MainViewModel : ObservableObject
     }
 
     [RelayCommand]
+    private void ToggleDisabled()
+    {
+        if (SelectedCue is not { } cue || cue is PlanItemCue || !BeginEdit()) return;
+        cue.Disabled = !cue.Disabled;
+        MarkSkipped();
+        ShowNextGo();
+        IsDirty = true;
+        StatusText = cue.Disabled ? $"{cue.Number} is off: GO passes over it" : $"{cue.Number} is on again";
+    }
+
+    private void MarkSkipped()
+    {
+        foreach (var c in _allRows) c.IsSkipped = Show.IsSkipped(c);
+    }
+
+    [RelayCommand]
     private void MoveOutOfGroup()
     {
         if (NeedsFullShow(SelectedCue)) return;
@@ -497,6 +513,7 @@ public sealed partial class MainViewModel : ObservableObject
         }
         Add(View.Cues, 0);
         _allRows = View.AllCues().ToList();
+        MarkSkipped();
         ShowCategories();
         SyncPickers();
         ShowProblems();

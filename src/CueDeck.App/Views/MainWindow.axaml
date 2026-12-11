@@ -419,6 +419,7 @@
             <MenuItem Header="Duplicate" Command="{Binding DuplicateCueCommand}" InputGesture="Ctrl+D" />
             <MenuItem Header="Save as preset" Command="{Binding SaveAsPresetCommand}" />
             <MenuItem Header="Renumber all" Command="{Binding RenumberCommand}" />
+            <MenuItem Header="Switch off or on" Command="{Binding ToggleDisabledCommand}" InputGesture="Ctrl+E" />
             <Separator />
             <MenuItem Header="Fold all groups" Command="{Binding FoldAllCommand}" />
             <MenuItem Header="Unfold all groups" Command="{Binding UnfoldAllCommand}" />
@@ -656,6 +657,7 @@
               <ContextMenu>
                 <MenuItem Header="Duplicate" Command="{Binding DuplicateCueCommand}" InputGesture="Ctrl+D" />
                 <MenuItem Header="Save as preset" Command="{Binding SaveAsPresetCommand}" />
+                <MenuItem Header="Switch off or on (GO passes over it)" Command="{Binding ToggleDisabledCommand}" InputGesture="Ctrl+E" />
                 <Separator />
                 <MenuItem Header="Fold all groups" Command="{Binding FoldAllCommand}" />
                 <MenuItem Header="Unfold all groups" Command="{Binding UnfoldAllCommand}" />
@@ -671,7 +673,7 @@
             </ListBox.ContextMenu>
             <ListBox.ItemTemplate>
               <DataTemplate DataType="m:Cue">
-                <Grid Height="48">
+                <Grid Height="48" Classes.skipped="{Binding IsSkipped}">
                   <Border CornerRadius="8" Margin="0,1" ToolTip.Tip="{Binding ShownCategory.Name}"
                           Background="{Binding ShownCategory.Color, Converter={x:Static c:HexBrushConverter.Instance}, ConverterParameter=tint}" />
                   <!-- Running progress fills the row from the left. -->

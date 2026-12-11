@@ -51,6 +51,9 @@ public abstract partial class Cue : ObservableObject
     [ObservableProperty] private double _postWait;
     [ObservableProperty] private ContinueMode _continue;
 
+    /// <summary>Switched off: GO passes over it, and it does nothing when it fires in a chain.</summary>
+    [ObservableProperty] private bool _disabled;
+
     public Guid? CategoryId { get; set; }
 
     [ObservableProperty][property: JsonIgnore] private Category? _category;
@@ -70,6 +73,9 @@ public abstract partial class Cue : ObservableObject
     [ObservableProperty][property: JsonIgnore] private string? _error;
     [ObservableProperty][property: JsonIgnore] private int _depth;
     [ObservableProperty][property: JsonIgnore] private bool _isStandby;
+
+    /// <summary>True when the cue or a group around it is switched off.</summary>
+    [ObservableProperty][property: JsonIgnore] private bool _isSkipped;
 
     /// <summary>True when the next GO plays this cue.</summary>
     [ObservableProperty][property: JsonIgnore] private bool _playsOnGo;

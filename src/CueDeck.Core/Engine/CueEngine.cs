@@ -60,7 +60,10 @@ public sealed class CueEngine(AudioRouter? audio, Connections connections)
         while (list[j].Continue != ContinueMode.DoNotContinue && j + 1 < list.Count) j++;
         var last = LastDescendant(list[j]);
         var idx = IndexOf(flatRows, last);
-        return idx >= 0 && idx + 1 < flatRows.Count ? flatRows[idx + 1] : null;
+        if (idx < 0) return null;
+        for (var k = idx + 1; k < flatRows.Count; k++)
+            if (!Show.IsSkipped(flatRows[k])) return flatRows[k];
+        return null;
     }
 
     /// <summary>The cues one GO plays: the entry cue and everything chained after it. Groups stand for their children.</summary>
@@ -71,12 +74,14 @@ public sealed class CueEngine(AudioRouter? audio, Connections connections)
         var fired = new List<Cue> { cue };
         for (var i = list.IndexOf(cue); list[i].Continue != ContinueMode.DoNotContinue && i + 1 < list.Count; i++)
             fired.Add(list[i + 1]);
-        return fired;
+        return fired.Where(c => !Show.IsSkipped(c)).ToList();
     }
 
-    /// <summary>The cue GO actually fires: the first child of a step-through group, else the cue itself.</summary>
+    /// <summary>The cue GO actually fires: the first child of a step-through group that is not switched off, else the cue itself.</summary>
     public static Cue EntryCue(Cue cue) =>
-        cue is GroupCue { Mode: GroupMode.StepThrough, Children.Count: > 0 } g ? EntryCue(g.Children[0]) : cue;
+        cue is GroupCue { Mode: GroupMode.StepThrough, Children.Count: > 0 } g
+            ? EntryCue(g.Children.FirstOrDefault(c => !c.Disabled) ?? g.Children[0])
+            : cue;
 
     private static int IndexOf(IReadOnlyList<Cue> rows, Cue c)
     {
@@ -108,6 +113,14 @@ public sealed class CueEngine(AudioRouter? audio, Connections connections)
     /// <summary>Runs one cue. Returns the error when its action failed, else null.</summary>
     private async Task<Exception?> FireAsync(Cue cue, CancellationToken showToken, bool chain = true, Running? parent = null, double startAt = 0)
     {
+        if (Show.IsSkipped(cue))
+        {
+            // A switched-off cue does nothing, but the cues chained after it MUST still play.
+            if (chain && cue.Continue != ContinueMode.DoNotContinue && NextSibling(cue) is { } after && !showToken.IsCancellationRequested)
+                await FireAsync(after, showToken);
+            return null;
+        }
+
         var run = new Running(cue, CancellationTokenSource.CreateLinkedTokenSource(showToken), parent, startAt);
         Exception? failure = null;
         // A cue fired again while still running replaces its previous instance.

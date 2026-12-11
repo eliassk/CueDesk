@@ -242,4 +242,40 @@ public class EngineTests
         Assert.Equal("10.0.0.5", Assert.Single(fresh.AtemConnections).Host);
         Assert.Empty(own.AtemConnections);
     }
+
+    [Fact]
+    public async Task Disabled_cue_is_passed_over_but_its_chain_still_plays()
+    {
+        var a = new MemoCue { Continue = ContinueMode.AutoContinue, Disabled = true };
+        var b = new MemoCue();
+        var (engine, _) = Make(a, b);
+
+        engine.Go(a);
+        await WaitFor(() => b.State == CueState.Done);
+        Assert.Equal(CueState.Idle, a.State);
+    }
+
+    [Fact]
+    public void Standby_skips_disabled_cues_and_groups()
+    {
+        var a = new MemoCue();
+        var off = new MemoCue { Disabled = true };
+        var group = new GroupCue { Disabled = true };
+        group.Children.Add(new MemoCue());
+        var c = new MemoCue();
+        var (engine, show) = Make(a, off, group, c);
+
+        Assert.Same(c, engine.NextAfterGo(a, show.AllCues().ToList()));
+    }
+
+    [Fact]
+    public void Step_through_group_enters_at_first_cue_that_is_on()
+    {
+        var group = new GroupCue { Mode = GroupMode.StepThrough };
+        group.Children.Add(new MemoCue { Disabled = true });
+        var on = new MemoCue();
+        group.Children.Add(on);
+
+        Assert.Same(on, CueEngine.EntryCue(group));
+    }
 }

@@ -192,6 +192,11 @@
   </Style>
 
   <!-- Cue list rows -->
+  <!-- A switched-off cue stays in the list, faded, so the operator sees what GO passes over. -->
+  <Style Selector="ListBox.cues Grid.skipped">
+    <Setter Property="Opacity" Value="0.35" />
+  </Style>
+
   <Style Selector="ListBox.cues > ListBoxItem">
     <Setter Property="Padding" Value="0" />
     <Setter Property="Margin" Value="6,1" />
