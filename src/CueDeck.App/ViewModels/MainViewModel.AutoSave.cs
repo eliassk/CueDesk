@@ -25,6 +25,8 @@ public sealed partial class MainViewModel
         IsDirty = true;
         var settled = text == _seenText;
         _seenText = text;
+        // Typing in a field has no edit command, so a pause makes the undo step.
+        if (settled) _history.Record(UndoHistory.TextOf(show));
         // A new show has no file until the operator picks one.
         if (!settled || ShowPath is not { } path) return;
         try

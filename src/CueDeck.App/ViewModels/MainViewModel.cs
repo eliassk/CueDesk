@@ -53,6 +53,7 @@ public sealed partial class MainViewModel : ObservableObject
             _ = AutoSaveAsync();
         });
         _checkTimer.Start();
+        _awake.Set(true);
 
         LoadShow(new Show(), null);
     }
@@ -95,6 +96,7 @@ public sealed partial class MainViewModel : ObservableObject
     async partial void OnIsPlanningChanged(bool value)
     {
         Engine.StopAll();
+        _awake.Set(!value);
         if (value)
         {
             await Connections.DisposeAsync();
@@ -139,6 +141,7 @@ public sealed partial class MainViewModel : ObservableObject
     [RelayCommand]
     private async Task ImportPackage()
     {
+        if (!BeginEdit()) return;
         if (_top is null) return;
         var files = await _top.StorageProvider.OpenFilePickerAsync(new FilePickerOpenOptions
         {
@@ -223,6 +226,7 @@ public sealed partial class MainViewModel : ObservableObject
     [RelayCommand]
     private void AddCue(string kind)
     {
+        if (!BeginEdit()) return;
         var cue = NewCue(kind);
         Insert(cue);
         if (cue is AudioCue a) _ = BrowseAudioAsync(a);
@@ -261,6 +265,7 @@ public sealed partial class MainViewModel : ObservableObject
     [RelayCommand]
     private void DeleteCue()
     {
+        if (!BeginEdit()) return;
         if (SelectedCue is not { } cue || Show.ContainerOf(cue) is not { } list) return;
         var i = Rows.IndexOf(cue);
         list.Remove(cue);
@@ -277,6 +282,7 @@ public sealed partial class MainViewModel : ObservableObject
 
     private void Move(int delta)
     {
+        if (!BeginEdit()) return;
         if (SelectedCue is not { } cue || Show.ContainerOf(cue) is not IList<Cue> list) return;
         var i = list.IndexOf(cue);
         var j = i + delta;
@@ -311,6 +317,7 @@ public sealed partial class MainViewModel : ObservableObject
     /// <summary>Moves a cue before or after another cue, or to the end of a group.</summary>
     public void MoveCue(Cue cue, Cue target, DropPlace place)
     {
+        if (!BeginEdit()) return;
         if (!CanMove(cue, target, place) || Show.ContainerOf(cue) is not { } from) return;
         from.Remove(cue);
         if (place == DropPlace.Into && target is GroupCue g)
@@ -328,6 +335,7 @@ public sealed partial class MainViewModel : ObservableObject
     [RelayCommand]
     private void DuplicateCue()
     {
+        if (!BeginEdit()) return;
         if (SelectedCue is not { } cue) return;
         var copy = CueCloner.Duplicate(Show, cue);
         RebuildRows();
@@ -386,6 +394,7 @@ public sealed partial class MainViewModel : ObservableObject
     [RelayCommand]
     private void Renumber()
     {
+        if (!BeginEdit()) return;
         Show.Renumber();
         IsDirty = true;
     }
@@ -396,6 +405,7 @@ public sealed partial class MainViewModel : ObservableObject
     [RelayCommand]
     private async Task BrowseFolder(PlaylistCue? cue)
     {
+        if (!BeginEdit()) return;
         if (_top is null || cue is null) return;
         var picked = await _top.StorageProvider.OpenFolderPickerAsync(new FolderPickerOpenOptions { Title = "Choose the music folder" });
         if (picked is not [var folder] || folder.TryGetLocalPath() is not { } path) return;
@@ -406,6 +416,7 @@ public sealed partial class MainViewModel : ObservableObject
 
     private async Task BrowseAudioAsync(AudioCue cue)
     {
+        if (!BeginEdit()) return;
         if (_top is null) return;
         var files = await _top.StorageProvider.OpenFilePickerAsync(new FilePickerOpenOptions
         {
@@ -456,6 +467,7 @@ public sealed partial class MainViewModel : ObservableObject
     [RelayCommand]
     private void AddObsConnection()
     {
+        if (!BeginEdit()) return;
         Show.ObsConnections.Add(new ObsConnectionConfig { Name = $"OBS {Show.ObsConnections.Count + 1}" });
         IsDirty = true;
         ConnectionStore.Save(Show);
@@ -464,6 +476,7 @@ public sealed partial class MainViewModel : ObservableObject
     [RelayCommand]
     private void AddAtemConnection()
     {
+        if (!BeginEdit()) return;
         Show.AtemConnections.Add(new AtemConnectionConfig { Name = Show.AtemConnections.Count == 0 ? "ATEM" : $"ATEM {Show.AtemConnections.Count + 1}" });
         IsDirty = true;
         ConnectionStore.Save(Show);
@@ -472,6 +485,7 @@ public sealed partial class MainViewModel : ObservableObject
     [RelayCommand]
     private void AddLightConnection()
     {
+        if (!BeginEdit()) return;
         Show.LightConnections.Add(new LightConnectionConfig { Name = Show.LightConnections.Count == 0 ? "QuickQ" : $"QuickQ {Show.LightConnections.Count + 1}" });
         IsDirty = true;
         ConnectionStore.Save(Show);
@@ -480,6 +494,7 @@ public sealed partial class MainViewModel : ObservableObject
     [RelayCommand]
     private void AddSongConnection()
     {
+        if (!BeginEdit()) return;
         Show.SongConnections.Add(new SongConnectionConfig { Name = Show.SongConnections.Count == 0 ? "Lyrics" : $"Lyrics {Show.SongConnections.Count + 1}" });
         IsDirty = true;
         ConnectionStore.Save(Show);
@@ -488,6 +503,7 @@ public sealed partial class MainViewModel : ObservableObject
     [RelayCommand]
     private void RemoveConnection(object? config)
     {
+        if (!BeginEdit()) return;
         if (config is SongConnectionConfig sc) Show.SongConnections.Remove(sc);
         if (config is LightConnectionConfig lc) Show.LightConnections.Remove(lc);
         if (config is ObsConnectionConfig o) Show.ObsConnections.Remove(o);
@@ -530,6 +546,7 @@ public sealed partial class MainViewModel : ObservableObject
     [RelayCommand]
     private void NewShow()
     {
+        if (!BeginEdit()) return;
         FlushAutoSave();
         Engine.StopAll();
         LoadShow(new Show(), null);
@@ -538,6 +555,7 @@ public sealed partial class MainViewModel : ObservableObject
     [RelayCommand]
     private async Task OpenShow()
     {
+        if (!BeginEdit()) return;
         if (_top is null) return;
         var files = await _top.StorageProvider.OpenFilePickerAsync(new FilePickerOpenOptions
         {
@@ -593,6 +611,7 @@ public sealed partial class MainViewModel : ObservableObject
             ShowFile.Save(Show, path);
             ShowPath = path;
             MarkSaved();
+            _history.Record(UndoHistory.TextOf(Show));
             IsDirty = false;
             OnPropertyChanged(nameof(Title));
             StatusText = $"Saved {Path.GetFileName(path)}";
@@ -606,6 +625,7 @@ public sealed partial class MainViewModel : ObservableObject
     [RelayCommand]
     private async Task CreateSampleShow()
     {
+        if (!BeginEdit()) return;
         if (_top is null) return;
         var folders = await _top.StorageProvider.OpenFolderPickerAsync(new FolderPickerOpenOptions
         {
@@ -639,6 +659,7 @@ public sealed partial class MainViewModel : ObservableObject
         SelectedCue = null;
         RebuildRows();
         MarkSaved();
+        _history.Reset(UndoHistory.TextOf(show));
         IsDirty = false;
         OnPropertyChanged(nameof(Title));
 
@@ -660,6 +681,7 @@ public sealed partial class MainViewModel : ObservableObject
     public void Shutdown()
     {
         FlushAutoSave();
+        _awake.Dispose();
         ConnectionStore.Save(Show);
         _timer.Stop();
         _checkTimer.Stop();

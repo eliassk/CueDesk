@@ -38,6 +38,12 @@ public sealed class Schedule
     public Cue? Current { get; private set; }
     public DateTime Started { get; private set; }
 
+    /// <summary>Finds the current item again after undo replaced the cues.</summary>
+    public void Rebind(Show show)
+    {
+        if (Current is { } c) Current = show.Find(c.Id);
+    }
+
     public void Reset()
     {
         Current = null;

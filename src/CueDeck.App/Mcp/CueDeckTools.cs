@@ -72,7 +72,7 @@ public sealed class CueDeckTools(MainViewModel vm)
         [Description("Cue type: audio, playlist, fade, stop, wait, group, memo, obs, atem, song, light or preset.")] string type,
         [Description("Cue settings as a JSON object, e.g. {\"name\":\"Walk-in\",\"filePath\":\"media/walkin.wav\",\"loop\":true}.")] JsonObject? fields = null,
         [Description("Put the new cue after the cue with this number. Omit to add at the end.")] string? after = null,
-        [Description("Put the new cue inside the group with this number.")] string? intoGroup = null) => OnUi(() =>
+        [Description("Put the new cue inside the group with this number.")] string? intoGroup = null) => Edit(() =>
     {
         var cue = Build(type, fields ?? []);
         if (intoGroup is not null)
@@ -93,7 +93,7 @@ public sealed class CueDeckTools(MainViewModel vm)
     [McpServerTool(Name = "update_cue"), Description("Changes settings of an existing cue; fields not given stay as they are. " + FieldsHelp)]
     public Task<string> UpdateCue(
         [Description("Number of the cue to change.")] string number,
-        [Description("Settings to change, as a JSON object.")] JsonObject fields) => OnUi(() =>
+        [Description("Settings to change, as a JSON object.")] JsonObject fields) => Edit(() =>
     {
         var cue = Find(number) ?? throw new ArgumentException($"No cue numbered {number}.");
         var json = JsonSerializer.SerializeToNode<Cue>(cue, ShowFile.Options)!.AsObject();
@@ -114,7 +114,7 @@ public sealed class CueDeckTools(MainViewModel vm)
     });
 
     [McpServerTool(Name = "duplicate_cue"), Description("Copies a cue (a group with everything inside it) to just after the original and returns the copy. The copy gets the next free number, e.g. 5a.")]
-    public Task<string> DuplicateCue([Description("Number of the cue to copy.")] string number) => OnUi(() =>
+    public Task<string> DuplicateCue([Description("Number of the cue to copy.")] string number) => Edit(() =>
     {
         var cue = Find(number) ?? throw new ArgumentException($"No cue numbered {number}.");
         var copy = CueCloner.Duplicate(vm.Show, cue);
@@ -123,7 +123,7 @@ public sealed class CueDeckTools(MainViewModel vm)
     });
 
     [McpServerTool(Name = "delete_cue"), Description("Deletes a cue (and everything inside it, for a group).")]
-    public Task<string> DeleteCue([Description("Number of the cue to delete.")] string number) => OnUi(() =>
+    public Task<string> DeleteCue([Description("Number of the cue to delete.")] string number) => Edit(() =>
     {
         var cue = Find(number) ?? throw new ArgumentException($"No cue numbered {number}.");
         vm.Show.ContainerOf(cue)!.Remove(cue);
@@ -135,7 +135,7 @@ public sealed class CueDeckTools(MainViewModel vm)
     [McpServerTool(Name = "move_cue"), Description("Moves a cue to just after another cue, or to the top with after empty.")]
     public Task<string> MoveCue(
         [Description("Number of the cue to move.")] string number,
-        [Description("Number of the cue it goes after. Empty moves it to the top of the list.")] string? after = null) => OnUi(() =>
+        [Description("Number of the cue it goes after. Empty moves it to the top of the list.")] string? after = null) => Edit(() =>
     {
         var cue = Find(number) ?? throw new ArgumentException($"No cue numbered {number}.");
         vm.Show.ContainerOf(cue)!.Remove(cue);
@@ -154,7 +154,7 @@ public sealed class CueDeckTools(MainViewModel vm)
         "All actions fire together when a preset cue runs. Text fields (name, sceneName, sourceName, setlistName, songNumber, cueNumber) may hold blanks such as {scene}, filled in by each preset cue's values.")]
     public Task<string> SavePreset(
         [Description("Preset name.")] string name,
-        [Description("Actions as a JSON array of cue objects, each with type and its fields, e.g. [{\"type\":\"obs\",\"connection\":\"OBS Films\",\"sceneName\":\"{scene}\"}].")] JsonArray actions) => OnUi(() =>
+        [Description("Actions as a JSON array of cue objects, each with type and its fields, e.g. [{\"type\":\"obs\",\"connection\":\"OBS Films\",\"sceneName\":\"{scene}\"}].")] JsonArray actions) => Edit(() =>
     {
         var built = actions.OfType<JsonObject>().Select(a =>
             Build(a["type"]?.ToString() ?? throw new ArgumentException("Every action needs a type."), a)).ToList();
@@ -172,7 +172,7 @@ public sealed class CueDeckTools(MainViewModel vm)
     });
 
     [McpServerTool(Name = "delete_preset"), Description("Deletes a preset that no cue uses.")]
-    public Task<string> DeletePreset([Description("Preset name.")] string name) => OnUi(() =>
+    public Task<string> DeletePreset([Description("Preset name.")] string name) => Edit(() =>
     {
         var preset = FindPreset(name);
         var used = vm.Show.AllCues().OfType<PresetCue>().Where(c => c.PresetId == preset.Id).Select(c => c.Number).ToList();
@@ -186,7 +186,7 @@ public sealed class CueDeckTools(MainViewModel vm)
     [McpServerTool(Name = "save_category"), Description("Creates a category or changes its colour. Rows of cues in the category show the colour.")]
     public Task<string> SaveCategory(
         [Description("Category name, e.g. Song or Film.")] string name,
-        [Description("Colour as #RRGGBB.")] string color) => OnUi(() =>
+        [Description("Colour as #RRGGBB.")] string color) => Edit(() =>
     {
         if (!System.Text.RegularExpressions.Regex.IsMatch(color, "^#[0-9A-Fa-f]{6}$")) throw new ArgumentException("Give the colour as #RRGGBB.");
         var category = vm.Show.Categories.FirstOrDefault(c => c.Name.Equals(name, StringComparison.OrdinalIgnoreCase));
@@ -208,7 +208,7 @@ public sealed class CueDeckTools(MainViewModel vm)
     });
 
     [McpServerTool(Name = "renumber"), Description("Renumbers all cues 1, 2, 3… with children as 3.1, 3.2.")]
-    public Task<string> Renumber() => OnUi(() =>
+    public Task<string> Renumber() => Edit(() =>
     {
         vm.Show.Renumber();
         vm.IsDirty = true;
@@ -325,6 +325,9 @@ public sealed class CueDeckTools(MainViewModel vm)
         }
         return node;
     }
+
+    private Task<string> Edit(Func<string> work) => OnUi(() =>
+        vm.BeginEdit() ? work() : throw new InvalidOperationException("The show is locked. The operator MUST unlock it in CueDeck first."));
 
     private static async Task<string> OnUi(Func<string> work)
     {

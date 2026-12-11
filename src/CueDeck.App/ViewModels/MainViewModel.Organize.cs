@@ -217,6 +217,7 @@ public sealed partial class MainViewModel
     [RelayCommand]
     private void SetCategory(Category? category)
     {
+        if (!BeginEdit()) return;
         if (SelectedCue is not { } cue) return;
         cue.CategoryId = category?.Id;
         cue.Category = category;
@@ -228,6 +229,7 @@ public sealed partial class MainViewModel
     [RelayCommand]
     private void AddCategory()
     {
+        if (!BeginEdit()) return;
         Show.Categories.Add(new Category { Name = "New category", Color = Category.Palette[Show.Categories.Count % Category.Palette.Count] });
         IsDirty = true;
     }
@@ -235,6 +237,7 @@ public sealed partial class MainViewModel
     [RelayCommand]
     private void RemoveCategory(Category? category)
     {
+        if (!BeginEdit()) return;
         if (category is null || !Show.Categories.Remove(category)) return;
         foreach (var c in Show.AllCues().Where(c => c.CategoryId == category.Id))
         {
@@ -290,6 +293,7 @@ public sealed partial class MainViewModel
     [RelayCommand]
     private void NewPreset()
     {
+        if (!BeginEdit()) return;
         var preset = new Preset { Name = FreePresetName("New preset") };
         Show.Presets.Add(preset);
         SelectedPreset = preset;
@@ -299,6 +303,7 @@ public sealed partial class MainViewModel
     [RelayCommand]
     private void DeletePreset()
     {
+        if (!BeginEdit()) return;
         if (SelectedPreset is not { } preset) return;
         var used = Show.AllCues().OfType<PresetCue>().Where(c => c.PresetId == preset.Id).ToList();
         if (used.Count > 0)
@@ -315,12 +320,13 @@ public sealed partial class MainViewModel
     [RelayCommand]
     private void UsePreset(Preset? preset)
     {
-        if (preset is not null) Insert(new PresetCue { Preset = preset });
+        if (preset is not null && BeginEdit()) Insert(new PresetCue { Preset = preset });
     }
 
     [RelayCommand]
     private void AddPresetAction(string kind)
     {
+        if (!BeginEdit()) return;
         if (SelectedPreset is not { } preset) return;
         var action = NewCue(kind);
         if (action is TargetedCue t) t.Target = null;
@@ -335,6 +341,7 @@ public sealed partial class MainViewModel
     [RelayCommand]
     private void DeletePresetAction()
     {
+        if (!BeginEdit()) return;
         if (SelectedPreset is not { } preset || SelectedAction is not { } action) return;
         var i = preset.Cues.IndexOf(action);
         preset.Cues.Remove(action);
@@ -356,6 +363,7 @@ public sealed partial class MainViewModel
     [RelayCommand]
     private void SaveAsPreset()
     {
+        if (!BeginEdit()) return;
         if (SelectedCue is not { } cue) return;
         if (cue is PresetCue || PresetExpander.HasNestedPreset([cue]))
         {
@@ -395,6 +403,7 @@ public sealed partial class MainViewModel
     [RelayCommand]
     private void ReplaceSameGroups()
     {
+        if (!BeginEdit()) return;
         if (SelectedPreset is not { } preset) return;
         var standby = SelectedCue;
         var done = 0;

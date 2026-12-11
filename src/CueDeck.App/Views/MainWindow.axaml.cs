@@ -46,7 +46,7 @@ public partial class MainWindow : Window
 
     private async void OnRowMoved(object? sender, PointerEventArgs e)
     {
-        if (_pressedCue is not { } cue) return;
+        if (_pressedCue is not { } cue || Vm.IsLocked) return;
         var d = e.GetPosition(CueList) - _pressedAt;
         // A small threshold keeps ordinary clicks from turning into drags.
         if (Math.Abs(d.X) + Math.Abs(d.Y) < 8) return;
@@ -134,6 +134,9 @@ public partial class MainWindow : Window
                 case Key.S: Vm.SaveShowCommand.Execute(null); e.Handled = true; break;
                 case Key.O: Vm.OpenShowCommand.Execute(null); e.Handled = true; break;
                 case Key.N: Vm.NewShowCommand.Execute(null); e.Handled = true; break;
+                case Key.Z when !typing && e.KeyModifiers.HasFlag(KeyModifiers.Shift): Vm.RedoCommand.Execute(null); e.Handled = true; break;
+                case Key.Z when !typing: Vm.UndoCommand.Execute(null); e.Handled = true; break;
+                case Key.Y when !typing: Vm.RedoCommand.Execute(null); e.Handled = true; break;
                 case Key.D when !typing: Vm.DuplicateCueCommand.Execute(null); e.Handled = true; break;
             }
         }

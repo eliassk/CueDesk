@@ -353,6 +353,45 @@ public class PresetAndPlaybackTests
     }
 
     [Fact]
+    public void Undo_brings_back_a_deleted_cue_with_its_targets()
+    {
+        var preset = new Preset { Name = "P" };
+        var category = new Category { Name = "C" };
+        var music = new AudioCue { Name = "Music", FilePath = "a.wav", FileLength = 12 };
+        var fade = new FadeCue { Target = music };
+        var group = new GroupCue { Children = { music, new PresetCue { Preset = preset } } };
+        music.CategoryId = category.Id;
+        var show = new Show { Cues = { group, fade }, Presets = { preset }, Categories = new([category]), ObsConnections = { new ObsConnectionConfig() } };
+        show.ResolveTargets();
+        var history = new UndoHistory();
+        history.Reset(UndoHistory.TextOf(show));
+        Assert.Null(history.Undo(UndoHistory.TextOf(show)));
+
+        // Folding alone is not a step.
+        group.Collapsed = true;
+        Assert.Null(history.Undo(UndoHistory.TextOf(show)));
+
+        show.Cues.Remove(group);
+        fade.Target = null;
+        UndoHistory.Restore(show, history.Undo(UndoHistory.TextOf(show))!);
+        var back = Assert.IsType<AudioCue>(show.Find(music.Id));
+        Assert.Same(back, Assert.IsType<FadeCue>(show.Cues[1]).Target);
+        Assert.Same(show.Categories[0], back.Category);
+        Assert.Same(show.Presets[0], show.AllCues().OfType<PresetCue>().Single().Preset);
+        Assert.Single(show.ObsConnections);
+
+        UndoHistory.Restore(show, history.Redo(UndoHistory.TextOf(show))!);
+        Assert.Null(show.Find(music.Id));
+        Assert.Null(history.Redo(UndoHistory.TextOf(show)));
+        UndoHistory.Restore(show, history.Undo(UndoHistory.TextOf(show))!);
+        Assert.NotNull(show.Find(music.Id));
+
+        // A new change drops the redo steps.
+        show.Cues.Add(new MemoCue());
+        Assert.Null(history.Redo(UndoHistory.TextOf(show)));
+    }
+
+    [Fact]
     public void Identical_groups_match_a_preset()
     {
         GroupCue Group(string scene) => new() { Children = { new ObsCue { SceneName = scene, Number = scene }, new SongCue { Action = SongAction.Clear } } };

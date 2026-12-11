@@ -371,6 +371,10 @@
             <MenuItem Header="Create sample show…" Command="{Binding CreateSampleShowCommand}" />
             <MenuItem Header="Check for updates…" Command="{Binding CheckForUpdatesCommand}" />
           </MenuItem>
+          <MenuItem Header="_Edit">
+            <MenuItem Header="Undo" Command="{Binding UndoCommand}" InputGesture="Ctrl+Z" />
+            <MenuItem Header="Redo" Command="{Binding RedoCommand}" InputGesture="Ctrl+Shift+Z" />
+          </MenuItem>
           <MenuItem Header="_Cue">
             <MenuItem Header="Audio" Command="{Binding AddCueCommand}" CommandParameter="Audio" />
             <MenuItem Header="Playlist from a folder" Command="{Binding AddCueCommand}" CommandParameter="Playlist" />
@@ -440,12 +444,14 @@
               </DataTemplate>
             </ItemsControl.ItemTemplate>
           </ItemsControl>
-          <ToggleSwitch IsChecked="{Binding IsPlanning}" OnContent="Planning" OffContent="Live" VerticalAlignment="Center" Margin="6,0,0,0"
+          <ToggleSwitch IsChecked="{Binding IsLocked}" OnContent="Locked" OffContent="Unlocked" VerticalAlignment="Center" Margin="6,0,0,0"
+                        ToolTip.Tip="Lock the show: GO and stop work, and nothing can be edited, moved or deleted" />
+          <ToggleSwitch IsChecked="{Binding IsPlanning}" IsEnabled="{Binding !IsLocked}" OnContent="Planning" OffContent="Live" VerticalAlignment="Center" Margin="6,0,0,0"
                         ToolTip.Tip="Planning: build cues offline, with gear disconnected and GO off" />
           <TextBlock Classes="mono" FontSize="17" FontWeight="SemiBold" Text="{Binding Clock}" VerticalAlignment="Center" Margin="10,0,4,0" />
         </StackPanel>
 
-        <StackPanel Orientation="Horizontal" Spacing="2" VerticalAlignment="Center" HorizontalAlignment="Center">
+        <StackPanel Orientation="Horizontal" Spacing="2" VerticalAlignment="Center" HorizontalAlignment="Center" IsVisible="{Binding !IsLocked}">
           <Button Classes="tool" Command="{Binding AddCueCommand}" CommandParameter="Audio" ToolTip.Tip="Add audio cue">
             <StackPanel Orientation="Horizontal" Spacing="6"><Ellipse Width="7" Height="7" VerticalAlignment="Center" Fill="#4C9AFF" /><TextBlock Text="Audio" /></StackPanel>
           </Button>
@@ -718,7 +724,7 @@
           <TabControl Padding="18,0,18,0" Margin="8,4,0,0" SelectedIndex="{Binding Tab}">
             <TabItem Header="Inspector">
               <ScrollViewer Padding="0,0,14,0">
-                <StackPanel Margin="0,0,0,18">
+                <StackPanel Margin="0,0,0,18" IsEnabled="{Binding !IsLocked}">
                   <TextBlock Classes="muted" Margin="0,24" TextWrapping="Wrap" IsVisible="{Binding !HasSelection}"
                              Text="Select a cue to edit it, or add one from the toolbar." />
                   <StackPanel IsVisible="{Binding HasSelection}">
@@ -798,7 +804,7 @@
 
             <TabItem Header="Presets">
               <ScrollViewer Padding="0,0,14,0">
-                <StackPanel Margin="0,0,0,18">
+                <StackPanel Margin="0,0,0,18" IsEnabled="{Binding !IsLocked}">
                   <TextBlock Classes="hint" Margin="0,12,0,8"
                              Text="A preset is a set of actions that fire together. Change it here and every cue that uses it changes." />
                   <ListBox ItemsSource="{Binding Show.Presets}" SelectedItem="{Binding SelectedPreset}" Background="Transparent" MaxHeight="220">
@@ -863,7 +869,7 @@
 
             <TabItem Header="Categories">
               <ScrollViewer Padding="0,0,14,0">
-                <StackPanel Margin="0,0,0,18">
+                <StackPanel Margin="0,0,0,18" IsEnabled="{Binding !IsLocked}">
                   <TextBlock Classes="hint" Margin="0,12,0,8"
                              Text="Categories colour the rows. Cues inside a group take the group's colour unless they have their own." />
                   <ItemsControl ItemsSource="{Binding Show.Categories}">
